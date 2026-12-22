@@ -36,7 +36,13 @@ object ShizukuShell {
     private const val TAG = "ShizukuShell"
     const val PACKAGE = "moe.shizuku.privileged.api"
     private const val PERMISSION_REQUEST = 4320
-    const val DOWNLOAD_URL = "https://shizuku.rikka.app/download/"
+
+    /** Shizuku-Next v14.0.44-next is the minimum release targeted by this phone-control build. */
+    const val NEXT_VERSION_NAME = "14.0.44-next"
+    const val NEXT_VERSION_CODE = 2304
+    const val NEXT_RELEASE_URL = "https://github.com/rushiranpise/Shizuku-Next/releases/tag/v14.0.44-next"
+    const val NEXT_APK_URL = "https://github.com/rushiranpise/Shizuku-Next/releases/download/v14.0.44-next/shizuku-v14.0.44-next.apk"
+    const val DOWNLOAD_URL = NEXT_RELEASE_URL
 
     data class Status(
         /** The Shizuku app is installed. Not needed when another app (e.g. FolkPatch) runs a Shizuku service. */
@@ -55,10 +61,26 @@ object ShizukuShell {
         val denied: Boolean = false,
         /** 0 when Shizuku runs as root, 2000 as the shell user, -1 unknown. */
         val uid: Int = -1,
-        val version: Int = 0
+        /** Shizuku API level reported by the binder. */
+        val version: Int = 0,
+        /** Human-readable app version, e.g. "14.0.44-next". */
+        val versionName: String = "",
+        /** App package version code (2304 for Shizuku-Next v14.0.44-next). */
+        val versionCode: Int = 0,
+        /** True when the installed app is a Shizuku-Next build ("-next" version suffix). */
+        val isNext: Boolean = false,
+        /** Shizuku-Next builds older than v14.0.44-next cannot guarantee the virtual-display APIs. */
+        val nextSupported: Boolean = true
     ) {
-        val ready: Boolean get() = running && !tooOld && granted
+        val ready: Boolean get() = running && !tooOld && granted && nextSupported
         val userLabel: String get() = when (uid) { 0 -> "root"; 2000 -> "shell"; -1 -> "unknown"; else -> "uid $uid" }
+        /** Short line for UI cards, e.g. "Shizuku-Next 14.0.47-next · shell". */
+        val displayLabel: String
+            get() = buildString {
+                append(if (isNext) "Shizuku-Next" else "Shizuku")
+                if (versionName.isNotEmpty()) append(' ').append(versionName)
+                append(" · ").append(userLabel)
+            }
     }
 
     private val _status = MutableStateFlow(Status())
@@ -118,6 +140,14 @@ object ShizukuShell {
         val tooOld = running && runCatching { Shizuku.isPreV11() }.getOrDefault(false)
         val usable = running && !tooOld
         val granted = usable && runCatching { Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED }.getOrDefault(false)
+        val pkgInfo = if (app == AppState.MISSING) null else runCatching {
+            @Suppress("DEPRECATION")
+            appContext.packageManager.getPackageInfo(PACKAGE, 0)
+        }.getOrNull()
+        val appVersionName = pkgInfo?.versionName.orEmpty()
+        val appVersionCode = pkgInfo?.versionCode ?: 0
+        val isNext = appVersionName.endsWith("-next", ignoreCase = true)
+        val nextSupported = !isNext || appVersionCode >= NEXT_VERSION_CODE
         _status.value = Status(
             installed = app != AppState.MISSING,
             appOff = appOff,
@@ -126,7 +156,11 @@ object ShizukuShell {
             granted = granted,
             denied = !granted && (denied ?: _status.value.denied),
             uid = if (usable) runCatching { Shizuku.getUid() }.getOrDefault(-1) else -1,
-            version = if (usable) runCatching { Shizuku.getVersion() }.getOrDefault(0) else 0
+            version = if (usable) runCatching { Shizuku.getVersion() }.getOrDefault(0) else 0,
+            versionName = appVersionName,
+            versionCode = appVersionCode,
+            isNext = isNext,
+            nextSupported = nextSupported
         )
     }
 
@@ -159,8 +193,9 @@ object ShizukuShell {
         return when {
             s.appOff -> "The Shizuku app is frozen or turned off. Ask the user to turn it back on (unfreeze it) and start Shizuku, or to pick ADB or Root in AntiGem → Settings → ADB Connect."
             !s.running && !s.installed -> "No Shizuku service found. Install Shizuku (${DOWNLOAD_URL}) and start it, or turn on the Shizuku service of the root manager (e.g. FolkPatch); then allow AntiGem in AntiGem → Settings → ADB Connect → Shizuku."
-            !s.running -> "Shizuku is not running. Open the Shizuku app and start it (after every reboot unless the phone is rooted)."
-            s.tooOld -> "This Shizuku is too old (before v11). Update Shizuku."
+            !s.running -> "Shizuku is not running. Open the Shizuku-Next app ($NEXT_VERSION_NAME or newer) and start it (after every reboot unless the phone is rooted)."
+            s.tooOld -> "This Shizuku is too old (before v11). Update to Shizuku-Next v$NEXT_VERSION_NAME or newer: $NEXT_RELEASE_URL"
+            s.isNext && !s.nextSupported -> "Shizuku-Next ${s.versionName} is older than the required v$NEXT_VERSION_NAME (code $NEXT_VERSION_CODE). Update from $NEXT_RELEASE_URL"
             !s.granted && !s.installed -> "AntiGem has no Shizuku permission yet. Open AntiGem → Settings → ADB Connect → Shizuku and tap Allow AntiGem; if no dialog appears, allow AntiGem in the authorized apps list of the app that runs the Shizuku service (e.g. FolkPatch)."
             !s.granted -> "AntiGem has no Shizuku permission yet. Open AntiGem → Settings → ADB Connect → Shizuku and tap Grant."
             else -> null

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AntiGem · Shizuku-Next Liquid Glass</title>
+<style>
+  :root{
+    --ink:#0b1220; --ink-soft:rgba(11,18,32,.62);
+    --glass:rgba(255,255,255,.42); --glass-strong:rgba(255,255,255,.62);
+    --rim:rgba(255,255,255,.72); --shadow:0 18px 46px rgba(18,28,54,.22);
+    --green:#30d158; --blue:#0a84ff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif;color:var(--ink)}
+  body{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px 14px 34px;
+    background:
+      radial-gradient(900px 620px at 12% 8%,#a9c8ff 0%,transparent 62%),
+      radial-gradient(760px 620px at 88% 18%,#d9b8ff 0%,transparent 58%),
+      radial-gradient(820px 700px at 52% 98%,#9fe7df 0%,transparent 60%),
+      linear-gradient(160deg,#eaf1ff,#f4ecff 55%,#e8f7f5);
+  }
+  .head{text-align:center;max-width:520px}
+  .head h1{margin:0 0 6px;font-size:21px;font-weight:650;letter-spacing:-.4px}
+  .head p{margin:0;font-size:13px;color:var(--ink-soft);line-height:1.6}
+  .badge{display:inline-flex;align-items:center;gap:7px;margin-top:10px;padding:6px 12px;border-radius:999px;
+    background:var(--glass);border:1px solid var(--rim);box-shadow:0 4px 16px rgba(30,40,70,.10);
+    backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);font-size:11.5px;font-weight:600}
+  .badge .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(48,209,88,.22)}
+  .phone{
+    position:relative;width:min(372px,100%);height:720px;border-radius:46px;padding:10px;
+    background:linear-gradient(150deg,rgba(255,255,255,.78),rgba(255,255,255,.28));
+    border:1px solid rgba(255,255,255,.85);box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.9);
+    overflow:hidden;
+  }
+  .screen{
+    position:relative;width:100%;height:100%;border-radius:37px;overflow:hidden;
+    background:
+      radial-gradient(420px 420px at 80% 12%,rgba(120,170,255,.55),transparent 65%),
+      radial-gradient(380px 420px at 10% 75%,rgba(190,150,255,.48),transparent 65%),
+      linear-gradient(180deg,#dce9ff,#e9e2ff 60%,#dcf5f0);
+  }
+  .island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:104px;height:26px;border-radius:999px;background:#0b0b0e;z-index:8;box-shadow:inset 0 -1px 0 rgba(255,255,255,.12)}
+  .glass{
+    background:var(--glass);border:1px solid var(--rim);
+    backdrop-filter:blur(28px) saturate(190%);-webkit-backdrop-filter:blur(28px) saturate(190%);
+    box-shadow:0 8px 28px rgba(20,30,60,.14), inset 0 1px 0 rgba(255,255,255,.65);
+  }
+  .topbar{
+    position:absolute;top:44px;left:12px;right:12px;z-index:5;border-radius:26px;
+    display:flex;align-items:center;gap:8px;padding:8px 10px;
+  }
+  .circle{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(255,255,255,.7);
+    background:rgba(255,255,255,.44);backdrop-filter:blur(18px);cursor:pointer;flex:none;font-size:16px;color:var(--ink)}
+  .circle:active{transform:scale(.94)}
+  .title{flex:1;min-width:0;padding:0 4px;text-align:left}
+  .title b{display:block;font-size:14.5px;font-weight:640;letter-spacing:-.2px}
+  .title small{display:block;font-size:11px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pill{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:rgba(11,18,32,.055);
+    border:1px solid rgba(255,255,255,.55);font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .pill .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(48,209,88,.2)}
+  .pill.idle .dot{background:rgba(11,18,32,.3);box-shadow:none}
+  .stage{
+    position:absolute;top:112px;bottom:156px;left:12px;right:12px;border-radius:28px;overflow:hidden;
+    background:#10141c;border:1px solid rgba(255,255,255,.55);box-shadow:0 14px 34px rgba(10,16,32,.28);
+  }
+  .stage-inner{padding:22px 18px;color:#eef3ff;direction:ltr;font-size:12px}
+  .appbar{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+  .appicon{width:36px;height:36px;border-radius:11px;background:linear-gradient(145deg,#5ac8fa,#0a84ff);display:grid;place-items:center;font-size:18px;box-shadow:0 6px 16px rgba(10,132,255,.35)}
+  .appbar b{font-size:14px;display:block}.appbar small{color:rgba(238,243,255,.55)}
+  .msg{max-width:84%;padding:10px 13px;border-radius:18px 18px 18px 5px;background:rgba(255,255,255,.12);margin:0 0 10px 0;line-height:1.5}
+  .msg.me{margin-left:auto;background:linear-gradient(145deg,#0a84ff,#5e5ce6);border-radius:18px 18px 5px 18px}
+  .field{margin-top:20px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:rgba(238,243,255,.62)}
+  .cursor{display:inline-block;width:1.5px;height:13px;background:#5ac8fa;vertical-align:-2px;animation:blink 1s steps(2) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .controls{position:absolute;bottom:14px;left:12px;right:12px;z-index:5;display:flex;flex-direction:column;gap:8px}
+  .composer,.dock{border-radius:28px;display:flex;align-items:center;padding:6px 8px;gap:6px}
+  .composer input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:13px;color:var(--ink);padding:8px 10px}
+  .composer input::placeholder{color:var(--ink-soft)}
+  .dock{justify-content:space-around;padding:8px 6px}
+  .dockbtn{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;background:none;border:0;color:var(--ink);font:inherit;font-size:10.5px;font-weight:550}
+  .dockbtn .ic{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:18px;
+    background:rgba(255,255,255,.46);border:1px solid rgba(255,255,255,.72);box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}
+  .dockbtn:active .ic{transform:scale(.93)}
+  .sheet{
+    position:absolute;left:0;right:0;bottom:0;z-index:9;border-radius:28px 28px 0 0;padding:10px 18px 24px;
+    transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.9,.25,1);max-height:66%;overflow:auto;
+    background:rgba(250,251,255,.78);backdrop-filter:blur(34px) saturate(190%);-webkit-backdrop-filter:blur(34px) saturate(190%);
+    border-top:1px solid rgba(255,255,255,.85);box-shadow:0 -12px 34px rgba(20,30,60,.16);direction:rtl
+  }
+  .sheet.open{transform:translateY(0)}
+  .handle{width:38px;height:4px;border-radius:99px;background:rgba(11,18,32,.24);margin:0 auto 12px}
+  .sheet h3{margin:0 0 10px;font-size:14px;font-weight:640}
+  .row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(11,18,32,.08);font-size:13.5px}
+  .row .a{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.65);font-size:16px}
+  .row span{flex:1}
+  .row small{color:var(--ink-soft);font-size:11px}
+  .toast{
+    position:absolute;top:110px;left:50%;transform:translate(-50%,-12px);z-index:10;
+    padding:8px 14px;border-radius:999px;font-size:12px;font-weight:600;opacity:0;pointer-events:none;
+    transition:opacity .2s,transform .2s;white-space:nowrap;background:rgba(11,18,32,.78);color:#fff;
+    backdrop-filter:blur(12px);direction:rtl
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .note{font-size:11.5px;color:var(--ink-soft);text-align:center;max-width:420px;line-height:1.6}
+</style>
+</head>
+<body>
+  <div class="head">
+    <h1>AntiGem · Liquid Glass Phone Control</h1>
+    <p>واجهة تحكم بالتلفون بنمط Apple Liquid Glass، مبنية على <code>antigem/antigem</code> وموجّهة لـ Shizuku-Next</p>
+    <div class="badge"><span class="dot"></span> Shizuku-Next v14.0.44-next · shell · API 13.1.5</div>
+  </div>
+
+  <div class="phone">
+    <div class="screen">
+      <div class="island"></div>
+      <div class="toast" id="toast"></div>
+
+      <div class="topbar glass">
+        <button class="circle" onclick="say('تم تصغير العرض')" aria-label="back">‹</button>
+        <div class="title"><b>Virtual screen</b><small>AntiGem · ai.antigem</small></div>
+        <div class="pill" id="status" onclick="toggleStatus()"><span class="dot"></span><span id="statusText">AI active</span></div>
+      </div>
+
+      <div class="stage">
+        <div class="stage-inner">
+          <div class="appbar">
+            <div class="appicon">✦</div>
+            <div><b>AntiGem Chat</b><small>Shizuku virtual display · 810 × 1800</small></div>
+          </div>
+          <div class="msg">افتح الإعدادات وفعّل النمط الزجاجي</div>
+          <div class="msg me">تم، الشاشة الافتراضية تعمل عبر Shizuku-Next 14.0.44-next</div>
+          <div class="field">Type into the focused field<span class="cursor"></span></div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="composer glass">
+          <input id="typed" placeholder="Type into focused field…" aria-label="type" />
+          <button class="circle" onclick="send()" aria-label="send">➤</button>
+          <button class="circle" onclick="say('ENTER')" aria-label="enter">→</button>
+        </div>
+        <div class="dock glass">
+          <button class="dockbtn" onclick="say('BACK')"><span class="ic">↶</span>Back</button>
+          <button class="dockbtn" onclick="toggleSheet(true)"><span class="ic">▦</span>Apps</button>
+          <button class="dockbtn" onclick="say('نُقل التطبيق إلى شاشتك')"><span class="ic">▣</span>To my screen</button>
+          <button class="dockbtn" onclick="say('تأكيد إيقاف الشاشة الافتراضية')"><span class="ic">■</span>Stop</button>
+        </div>
+      </div>
+
+      <div class="sheet" id="sheet">
+        <div class="handle"></div>
+        <h3>التطبيقات على الشاشة الافتراضية</h3>
+        <div class="row"><div class="a">⚙️</div><span>Settings</span><small>On my screen · Bring here</small></div>
+        <div class="row"><div class="a">💬</div><span>AntiGem</span><small>Running here</small></div>
+        <div class="row"><div class="a">📷</div><span>Camera</span><small>Open on virtual</small></div>
+        <div class="row"><div class="a">🧭</div><span>Browser</span><small>Open on virtual</small></div>
+        <button class="circle" style="margin:12px auto 0" onclick="toggleSheet(false)" aria-label="close">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">المعاينة تصميمية للـ UI فقط؛ الكود الفعلي في <code>VScreenScreen.kt</code> يستخدم <code>rememberPane</code> + <code>capturePage</code> + <code>uiSurfacePanel</code> من نظام Eta Liquid Glass الموجود أصلاً في المستودع، مع تراجع تلقائي إلى سطح ثابت عند تعطيل التأثيرات.</div>
+
+<script>
+  let t;
+  function say(msg){
+    const el=document.getElementById('toast');
+    el.textContent=msg; el.classList.add('show');
+    clearTimeout(t); t=setTimeout(()=>el.classList.remove('show'),1800);
+  }
+  function send(){
+    const i=document.getElementById('typed');
+    if(!i.value.trim()){say('اكتب نصاً أولاً');return}
+    say('تم إرسال النص إلى الحقل المحدد'); i.value='';
+  }
+  function toggleSheet(open){document.getElementById('sheet').classList.toggle('open',open)}
+  function toggleStatus(){
+    const p=document.getElementById('status'), s=document.getElementById('statusText');
+    const idle=p.classList.toggle('idle'); s.textContent=idle?'Idle':'AI active';
+  }
+</script>
+</body>
+</html>

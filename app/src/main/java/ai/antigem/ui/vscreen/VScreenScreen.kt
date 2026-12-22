@@ -1,10 +1,16 @@
 package ai.antigem.ui.vscreen
 
+import ai.antigem.theme.AppColors
 import ai.antigem.ui.components.AppModalBottomSheet
+import ai.antigem.ui.components.LocalChatPage
+import ai.antigem.ui.components.capturePage
+import ai.antigem.ui.components.rememberPane
+import ai.antigem.ui.components.uiSurfacePanel
 import android.content.Context
 import android.content.Intent
 import android.view.KeyEvent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,11 +28,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.AlertDialog
@@ -38,11 +47,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -122,88 +133,150 @@ fun VScreenScreen(
     val here = tasks.filter { it.displayId == state.displayId && state.running }
     val front = here.firstOrNull()?.pkg
 
-    // a Surface, so text and icons get the theme's content colour
+    // Apple-style Liquid Glass surface: the captured scene supplies the live backdrop for floating controls.
+    val ink = MaterialTheme.colorScheme.onSurface
+    val surface = MaterialTheme.colorScheme.background
+    val glassPage = rememberPane(surface)
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Color.Transparent,
+        unfocusedBorderColor = Color.Transparent,
+        disabledBorderColor = Color.Transparent,
+        focusedContainerColor = Color.Transparent,
+        unfocusedContainerColor = Color.Transparent,
+        disabledContainerColor = Color.Transparent
+    )
     val windowPadding = if (inOverlay) Modifier else Modifier.systemBarsPadding().imePadding()
-    Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-    Column(Modifier.fillMaxSize().then(windowPadding)) {
-        // back or minimize, title, AI activity and the app in front
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) {
-                Icon(
-                    imageVector = if (inOverlay) Icons.Outlined.KeyboardArrowDown else Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = if (inOverlay) L.vscreen.screen.minimize else L.common.back
-                )
-            }
-            Column(Modifier.weight(1f)) {
-                Text(L.vscreen.screen.title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                if (state.running) Text(front?.let { appLabel(context, it) } ?: L.vscreen.screen.nothingOpen, fontSize = 11.5.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (state.running) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(if (aiActive) QuotaGreen else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)))
-                Spacer(Modifier.width(6.dp))
-                Text(if (aiActive) L.vscreen.screen.aiActive else L.vscreen.screen.idle, fontSize = 12.sp, modifier = Modifier.padding(end = 12.dp))
-            }
-        }
+    Surface(modifier.fillMaxSize(), color = surface) {
+        CompositionLocalProvider(LocalChatPage provides glassPage) {
+            Box(Modifier.fillMaxSize().then(windowPadding)) {
+                // Scene captured by the glass controls: rounded device frame over the page surface.
+                Column(Modifier.fillMaxSize().capturePage(glassPage)) {
+                    Spacer(Modifier.height(76.dp))
+                    Box(
+                        Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(Color.Black)
+                            .border(1.dp, ink.copy(alpha = 0.14f), RoundedCornerShape(28.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (state.running) {
+                            if (resumed) AndroidView(factory = { VScreenView(it) }, modifier = Modifier.fillMaxSize())
+                        } else Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+                            if (starting) {
+                                CircularProgressIndicator(Modifier.size(28.dp), color = Color.White)
+                                Spacer(Modifier.height(12.dp))
+                                Text(L.vscreen.screen.starting, color = Color.White, fontSize = 13.sp)
+                            } else {
+                                Text(L.vscreen.screen.off, color = Color.White, fontSize = 14.sp)
+                                (startError ?: state.message)?.let {
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp)
+                                }
+                                Spacer(Modifier.height(12.dp))
+                                Button(onClick = { scope.launch { start() } }) { Text(L.common.start) }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(if (state.running) 152.dp else 16.dp))
+                }
 
-        // the screen
-        Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
-            if (state.running) {
-                if (resumed) AndroidView(factory = { VScreenView(it) }, modifier = Modifier.fillMaxSize())
-            } else Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-                if (starting) {
-                    CircularProgressIndicator(Modifier.size(28.dp), color = Color.White)
-                    Spacer(Modifier.height(12.dp))
-                    Text(L.vscreen.screen.starting, color = Color.White, fontSize = 13.sp)
-                } else {
-                    Text(L.vscreen.screen.off, color = Color.White, fontSize = 14.sp)
-                    (startError ?: state.message)?.let {
-                        Spacer(Modifier.height(8.dp))
-                        Text(it, color = Color(0xFFFF8A80), fontSize = 12.sp)
+                // Floating glass top bar: back or minimize, title, AI activity and the app in front.
+                Row(
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+                        .uiSurfacePanel(RoundedCornerShape(26.dp), opacity = 0.84f)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onClose) {
+                        Icon(
+                            imageVector = if (inOverlay) Icons.Outlined.KeyboardArrowDown else Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = if (inOverlay) L.vscreen.screen.minimize else L.common.back
+                        )
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Button(onClick = { scope.launch { start() } }) { Text(L.common.start) }
+                    Column(Modifier.weight(1f)) {
+                        Text(L.vscreen.screen.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        if (state.running) Text(
+                            front?.let { appLabel(context, it) } ?: L.vscreen.screen.nothingOpen,
+                            fontSize = 11.5.sp, color = ink.copy(alpha = 0.62f),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (state.running) {
+                        Row(
+                            Modifier.clip(RoundedCornerShape(50)).background(ink.copy(alpha = 0.07f))
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(if (aiActive) QuotaGreen else ink.copy(alpha = 0.3f)))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (aiActive) L.vscreen.screen.aiActive else L.vscreen.screen.idle, fontSize = 11.5.sp)
+                        }
+                        Spacer(Modifier.width(6.dp))
+                    }
                 }
-            }
-        }
 
-        if (state.running) {
-            // the virtual screen has no keyboard: text goes into its focused field
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = typed, onValueChange = { typed = it }, singleLine = true,
-                    placeholder = { Text(L.vscreen.screen.typeHint, fontSize = 13.sp) },
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(enabled = typed.isNotEmpty(), onClick = {
-                    when (AndroidAutomation.typeOnVirtual(typed)) {
-                        AndroidAutomation.TypeResult.OK -> typed = ""
-                        AndroidAutomation.TypeResult.NO_FIELD -> AppToastHelper.showToast(L.vscreen.screen.tapAFieldFirst)
-                        AndroidAutomation.TypeResult.NO_SERVICE -> AppToastHelper.showToast(L.vscreen.screen.noAccessibility)
-                        AndroidAutomation.TypeResult.REFUSED -> AppToastHelper.showToast(L.vscreen.screen.fieldRefused)
-                        AndroidAutomation.TypeResult.NOT_RUNNING -> Unit
+                // Floating glass composer and iOS-style dock.
+                if (state.running) {
+                    Column(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        // The virtual screen has no keyboard: text goes into its focused field.
+                        Row(
+                            Modifier.fillMaxWidth().uiSurfacePanel(RoundedCornerShape(28.dp), opacity = 0.88f)
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = typed, onValueChange = { typed = it }, singleLine = true,
+                                placeholder = { Text(L.vscreen.screen.typeHint, fontSize = 13.sp) },
+                                colors = fieldColors,
+                                modifier = Modifier.weight(1f)
+                            )
+                            GlassCircleButton(
+                                icon = Icons.AutoMirrored.Filled.Send,
+                                contentDescription = L.vscreen.screen.type,
+                                enabled = typed.isNotEmpty()
+                            ) {
+                                when (AndroidAutomation.typeOnVirtual(typed)) {
+                                    AndroidAutomation.TypeResult.OK -> typed = ""
+                                    AndroidAutomation.TypeResult.NO_FIELD -> AppToastHelper.showToast(L.vscreen.screen.tapAFieldFirst)
+                                    AndroidAutomation.TypeResult.NO_SERVICE -> AppToastHelper.showToast(L.vscreen.screen.noAccessibility)
+                                    AndroidAutomation.TypeResult.REFUSED -> AppToastHelper.showToast(L.vscreen.screen.fieldRefused)
+                                    AndroidAutomation.TypeResult.NOT_RUNNING -> Unit
+                                }
+                            }
+                            Spacer(Modifier.width(4.dp))
+                            GlassCircleButton(
+                                icon = Icons.Outlined.KeyboardArrowRight,
+                                contentDescription = L.vscreen.screen.enter
+                            ) { scope.launch { runCatching { VScreen.key(KeyEvent.KEYCODE_ENTER) } } }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().uiSurfacePanel(RoundedCornerShape(28.dp), opacity = 0.86f)
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            GlassDockButton(Icons.AutoMirrored.Outlined.Undo, L.common.back) {
+                                scope.launch { runCatching { VScreen.key(KeyEvent.KEYCODE_BACK) } }
+                            }
+                            GlassDockButton(Icons.Outlined.Apps, L.vscreen.screen.apps) { showApps = true }
+                            GlassDockButton(Icons.Outlined.PhoneAndroid, L.vscreen.screen.toMyScreen) {
+                                val task = here.firstOrNull()
+                                if (task == null) AppToastHelper.showToast(L.vscreen.screen.nothingOpen)
+                                else scope.launch {
+                                    if (VScreen.moveTask(task.taskId, android.view.Display.DEFAULT_DISPLAY)) onLeave()
+                                    else AppToastHelper.showToast(L.vscreen.screen.moveFailed)
+                                }
+                            }
+                            GlassDockButton(Icons.Outlined.Stop, L.common.stop) {
+                                if (inOverlay || here.isNotEmpty()) confirmStop = true else scope.launch { VScreen.stop(); onClose() }
+                            }
+                        }
                     }
-                }) { Text(L.vscreen.screen.type) }
-                TextButton(onClick = { scope.launch { runCatching { VScreen.key(KeyEvent.KEYCODE_ENTER) } } }) { Text(L.vscreen.screen.enter) }
-            }
-            HorizontalDivider()
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                BarButton(Icons.AutoMirrored.Outlined.Undo, L.common.back) { scope.launch { runCatching { VScreen.key(KeyEvent.KEYCODE_BACK) } } }
-                BarButton(Icons.Outlined.Apps, L.vscreen.screen.apps) { showApps = true }
-                BarButton(Icons.Outlined.PhoneAndroid, L.vscreen.screen.toMyScreen) {
-                    val task = here.firstOrNull()
-                    if (task == null) AppToastHelper.showToast(L.vscreen.screen.nothingOpen)
-                    else scope.launch {
-                        if (VScreen.moveTask(task.taskId, android.view.Display.DEFAULT_DISPLAY)) onLeave()
-                        else AppToastHelper.showToast(L.vscreen.screen.moveFailed)
-                    }
-                }
-                BarButton(Icons.Outlined.Stop, L.common.stop) {
-                    if (inOverlay || here.isNotEmpty()) confirmStop = true else scope.launch { VScreen.stop(); onClose() }
                 }
             }
         }
-    }
     }
 
     if (showApps) AppsSheet(
@@ -239,13 +312,37 @@ fun VScreenScreen(
 }
 
 @Composable
-private fun BarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun GlassCircleButton(icon: ImageVector, contentDescription: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    Box(
+        Modifier.size(36.dp).clip(CircleShape)
+            .background(ink.copy(alpha = if (enabled) 0.08f else 0.03f))
+            .uiSurfacePanel(CircleShape, opacity = 0.9f)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(18.dp),
+            tint = if (enabled) ink else ink.copy(alpha = 0.35f))
+    }
+}
+
+@Composable
+private fun GlassDockButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurface
     Column(
-        Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
+        Modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
-        Text(label, fontSize = 11.sp)
+        Box(
+            Modifier.size(42.dp).clip(CircleShape)
+                .background(ink.copy(alpha = 0.07f))
+                .uiSurfacePanel(CircleShape, opacity = 0.9f),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(label, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -284,7 +381,12 @@ private fun AppsSheet(
         .distinctBy { it.pkg }
     val shown = apps.filter { query.isBlank() || it.first.contains(query, true) || it.second.contains(query, true) }
 
-    AppModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    AppModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = AppColors.card.copy(alpha = 0.96f)
+    ) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             if (movable.isNotEmpty() && query.isBlank()) {
                 item { Text(L.vscreen.screen.runningOnYourScreen, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 8.dp)) }
