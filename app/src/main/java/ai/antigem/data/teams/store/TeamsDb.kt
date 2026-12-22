@@ -29,16 +29,17 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        val upgrades = (oldVersion + 1)..newVersion
         // v2: life lines know the session they were written in ("since you were last here" leaves its own out)
-        if (oldVersion < 2) db.execSQL("ALTER TABLE life ADD COLUMN sessionId TEXT")
+        if (2 in upgrades) db.execSQL("ALTER TABLE life ADD COLUMN sessionId TEXT")
         // v3: chats remember what the user read and who is held; lines know the user message (round) they answer
-        if (oldVersion < 3) {
+        if (3 in upgrades) {
             db.execSQL("ALTER TABLE chats ADD COLUMN lastReadSeq INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE chats ADD COLUMN holds TEXT")
             db.execSQL("ALTER TABLE lines ADD COLUMN round INTEGER")
         }
         // v4: tasks know their card, where the report goes, a progress note and the user's words that started the tree
-        if (oldVersion < 4) {
+        if (4 in upgrades) {
             db.execSQL("ALTER TABLE tasks ADD COLUMN requesterSession TEXT")
             db.execSQL("ALTER TABLE tasks ADD COLUMN cardChat TEXT")
             db.execSQL("ALTER TABLE tasks ADD COLUMN cardSeq INTEGER")
@@ -46,22 +47,28 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
             db.execSQL("ALTER TABLE tasks ADD COLUMN userWords TEXT")
         }
         // v5: growth (docs/teams/05-growth.md): what the user / a member last saw, and lookups by member
-        if (oldVersion < 5) {
+        if (5 in upgrades) {
             db.execSQL("CREATE TABLE seen (key TEXT PRIMARY KEY, value INTEGER NOT NULL)")
             db.execSQL("CREATE INDEX signals_member ON signals(memberId, id)")
             db.execSQL("CREATE INDEX signals_line ON signals(lineSeq)")
             db.execSQL("CREATE INDEX growth_member ON growth(memberId, id)")
         }
         // v6: tasks keep their questions and answers and know their routine; routines have a title (Phase 6)
-        if (oldVersion < 6) {
+        if (6 in upgrades) {
             db.execSQL("ALTER TABLE tasks ADD COLUMN qa TEXT")
             db.execSQL("ALTER TABLE tasks ADD COLUMN routineId TEXT")
             db.execSQL("ALTER TABLE routines ADD COLUMN title TEXT")
             db.execSQL("ALTER TABLE routines ADD COLUMN createdAt INTEGER NOT NULL DEFAULT 0")
         }
-        if (oldVersion < 7) {
+        if (7 in upgrades) {
             db.execSQL("ALTER TABLE sessions ADD COLUMN dmModel TEXT")
             db.execSQL("ALTER TABLE sessions ADD COLUMN dmEffort TEXT")
+        }
+        // Some builds already wrote v8. Keep their transcript metadata even when the UI doesn't use it.
+        if (8 in upgrades) {
+            db.execSQL("ALTER TABLE lines ADD COLUMN workSession TEXT")
+            db.execSQL("ALTER TABLE lines ADD COLUMN workMs INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("CREATE INDEX chat_sessions ON sessions(chatId, archived, createdAt DESC, id)")
         }
     }
 
@@ -485,7 +492,7 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
     private fun Cursor.long(col: String): Long = getLong(getColumnIndexOrThrow(col))
 
     companion object {
-        const val VERSION = 7
+        const val VERSION = 8
 
         val SCHEMA_V1 = listOf(
             """CREATE TABLE chats (id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT, memberIds TEXT NOT NULL, hostId TEXT,
