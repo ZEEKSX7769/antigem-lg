@@ -7,6 +7,12 @@ edit it by hand.
 For what the app can do today, see the [README](README.md) and the [docs](https://antigem.github.io/docs/). The whole
 documentation as one text file, for AI tools: [llms-full.txt](https://antigem.github.io/llms-full.txt).
 
+## 3.0.0-beta.4 (beta) · 2026-12-22
+
+1. Added a customizable bottom navigation bar. Pin and reorder your favorite pages in Settings → Chat & navigation → Bottom navigation
+2. Fixed a database version mismatch that could prevent Teams from opening after an update. Your existing chats and team data are preserved
+3. Network Interceptor now checks its engine at startup and automatically repairs it if a terminal package update replaced it
+
 ## 3.0.0-beta.3 (beta) · 2026-12-22
 
 1. Follow Teams members’ tool calls, thinking and elapsed time live. Group chats now show avatars and group messages by sender
