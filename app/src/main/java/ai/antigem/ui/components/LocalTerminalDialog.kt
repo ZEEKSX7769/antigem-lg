@@ -578,7 +578,7 @@ fun LocalTerminalContent(
             .background(backgroundColor)
             .navigationBarsPadding()
             // Final keyboard height at animation start: one resize instead of a per-frame terminal reflow
-            .windowInsetsPadding(WindowInsets.imeAnimationTarget)
+            .windowInsetsPadding(pageImeTarget())
     ) {
         Column(
             modifier = Modifier

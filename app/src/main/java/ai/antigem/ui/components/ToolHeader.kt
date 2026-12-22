@@ -90,6 +90,7 @@ internal fun ToolMenuLayer(
     CompositionLocalProvider(LocalChatOverlays provides menus) {
         Box(modifier.fillMaxSize().onSizeChanged { menus.windowSize = it }.onPreviewKeyEvent(menus::onKey)) {
             content(Modifier.fillMaxSize().capturePage(scene).hiddenWhileOffscreen(menus.menu == null))
+            CoverBottomBar(visible && (menus.menu != null || menus.sheets > 0 || menus.dismissSlash != null))
             if (visible) ChatMenuHost(menus, scene)
         }
     }

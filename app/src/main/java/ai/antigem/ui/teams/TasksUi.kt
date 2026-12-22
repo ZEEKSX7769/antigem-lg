@@ -1,5 +1,6 @@
 package ai.antigem.ui.teams
 
+import ai.antigem.ui.components.pageImePadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -144,7 +144,7 @@ fun TaskPage(vm: ChatViewModel, taskId: String, onBack: () -> Unit, onTask: (Str
     val kids = remember(taskId, version) { TeamCore.db.tasks("parent = ?", arrayOf(taskId)).sortedBy { it.num } }
     var answer by remember(taskId) { mutableStateOf("") }
     var reassign by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().pageImePadding()) {
         TeamsTopBar(title = "#${t.num} ${t.title}", onBack = onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Text("${TaskEngine.statusWord(t.status)}${if (t.note.isNotBlank()) " · ${t.note}" else ""}", style = MaterialTheme.typography.titleSmall,

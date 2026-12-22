@@ -51,6 +51,11 @@ internal object SettingsHomeIcons {
         moveTo(9f, 4f); verticalLineTo(20f)
         moveTo(5.5f, 8f); horizontalLineTo(6f)
     }
+    val BottomBar = icon("BottomBar") {
+        box(3f, 3f, 18f, 18f, 4f)
+        box(6f, 14f, 12f, 4f, 2f)
+        moveTo(8.5f, 16f); horizontalLineTo(10f)
+    }
     val Jump = icon("Jump") {
         moveTo(12f, 3f); verticalLineTo(16f)
         moveTo(6f, 10f); lineTo(12f, 16f); lineTo(18f, 10f)

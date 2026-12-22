@@ -51,7 +51,7 @@ internal fun ChatHeaderIconsCard(items: List<String>, onSetItems: (List<String>)
     Column(Modifier.searchableSetting(SettingsSection.CHAT_HEADER, L.settings.dialog.chatHeaderIcons,
         hint = L.settings.dialog.shortcutButtonsInTheChatsTop, keywords = "top bar toolbar buttons shortcuts more chat menu overflow")) {
         ai.antigem.ui.settings.components.SettingsGroupLabel(L.settings.dialog.chatHeaderIcons)
-        OrderGroups(items.filter { it in all }, all, false, onSetItems) { itemId ->
+        OrderGroups(items.filter { it in all }, all, minShown = 0, save = onSetItems) { itemId ->
                 val target = when (itemId) {
                     "newchat" -> Modifier.searchableSetting(SettingsSection.CHAT_HEADER, L.settings.dialog.newChat)
                     "ide" -> Modifier.searchableSetting(SettingsSection.CHAT_HEADER, L.settings.dialog.ideCodeEditor)

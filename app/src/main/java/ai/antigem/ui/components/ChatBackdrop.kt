@@ -1,6 +1,7 @@
 package ai.antigem.ui.components
 
 import ai.antigem.AppViewMode
+import ai.antigem.ui.foundation.LocalUiWindowChrome
 import ai.antigem.theme.LocalUiSurfaceConfig
 import ai.antigem.theme.ModernUi
 import ai.antigem.theme.isAppInDarkTheme
@@ -13,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
@@ -33,15 +35,15 @@ internal class NavigationGlass(val mode: AppViewMode?, val page: ChatBackdrop?) 
 internal val LocalNavigationGlass = compositionLocalOf<NavigationGlass?> { null }
 
 @Composable
-internal fun rememberNavigationGlass(mode: AppViewMode?, overview: Boolean): NavigationGlass? {
-    if (overview || mode == AppViewMode.PRIVATE_SPACE ||
+internal fun rememberNavigationGlass(mode: AppViewMode?, covered: Boolean, surface: Color): NavigationGlass? {
+    if (covered || mode == AppViewMode.PRIVATE_SPACE ||
         !ModernUi.effects || !ModernUi.effectsAvailable(LocalView.current)) return null
-    // A null active mode belongs to Settings. Only its foreground scaffold records that layer.
+    // Settings has its own header capture and no app navigation layer.
     // Chat records its content. History is always solid. Native editors, terminals
     // and WebViews use a themed backing rather than sampling a different layer.
     val page = when (mode) {
         AppViewMode.CHAT, AppViewMode.IDE, AppViewMode.TERMINAL, AppViewMode.BROWSER -> null
-        else -> key(mode) { rememberPane(MaterialTheme.colorScheme.surface) }
+        else -> key(mode) { rememberPane(surface) }
     }
     return remember(mode, page) { NavigationGlass(mode, page) }
 }
@@ -134,7 +136,23 @@ internal fun ChatWindow(
             ) {
                 ProvideComposerChoices(agent) { content() }
             }
-            if (visible) ChatMenuHost(overlays, scene)
+            // Tabs in the composer belong to the page. The modal host stays
+            // above them and a tap outside an open menu still dismisses it.
+            if (LocalEmbeddedNavigation.current == null) {
+                CoverBottomBar(visible && (overlays.menu != null || overlays.sheets > 0 || overlays.dismissSlash != null))
+            }
+            if (visible) {
+                val chrome = LocalUiWindowChrome.current
+                val clearance = if (overlays.menu?.kind == ChatMenuKind.Actions) embeddedTabClearance() else 0.dp
+                val menuChrome = remember(chrome, clearance) {
+                    if (clearance == 0.dp) chrome else chrome.copy(
+                        safeDrawingInsets = chrome.safeDrawingInsets.add(WindowInsets(bottom = clearance))
+                    )
+                }
+                CompositionLocalProvider(LocalUiWindowChrome provides menuChrome) {
+                    ChatMenuHost(overlays, scene)
+                }
+            }
         }
     }
 }

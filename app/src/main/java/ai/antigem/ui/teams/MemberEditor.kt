@@ -1,5 +1,6 @@
 package ai.antigem.ui.teams
 
+import ai.antigem.ui.components.pageImePadding
 import ai.antigem.ui.components.AppDropdownMenu
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -98,7 +98,7 @@ fun MemberEditor(vm: ChatViewModel, memberId: String?, onDone: (createdId: Strin
     var advanced by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().pageImePadding()) {
         TeamsTopBar(title = if (old == null) L.teams.memberEditor.newMember else L.teams.memberEditor.editName(old.name), onBack = { onDone(null) }) {
             TextButton(onClick = {
                 val preview = Member(id = old?.id ?: "", name = TeamCore.cleanName(name), role = role.trim(), about = about.trim(), look = look,

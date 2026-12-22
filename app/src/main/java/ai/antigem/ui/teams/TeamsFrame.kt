@@ -162,7 +162,11 @@ internal fun TeamsPager(
                 }
             })
         },
-        bottomBar = bottomBar
+        bottomBar = {
+            // Team chat reserves the navigation space inside ChatFrame. Its sibling
+            // tabs use the same clearance as lazy content padding.
+            if (chatFirst) Spacer(Modifier.height(LocalBottomSpace.current)) else bottomBar()
+        }
     ) { bars ->
         // The header and New stay fixed. Capture the whole viewport once so a swipe
         // never transfers their backdrop between two partially visible pages.

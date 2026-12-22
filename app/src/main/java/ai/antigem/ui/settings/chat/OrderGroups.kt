@@ -31,7 +31,8 @@ internal data class OrderItem(val title: String, val icon: ImageVector, val modi
 
 @Composable
 internal fun OrderGroups(
-    shown: List<String>, all: List<String>, keepOne: Boolean, save: (List<String>) -> Unit,
+    shown: List<String>, all: List<String>, minShown: Int, save: (List<String>) -> Unit,
+    maxShown: Int = Int.MAX_VALUE,
     item: @Composable (String) -> OrderItem
 ) {
     val bounds = remember { mutableMapOf<String, Rect>() }
@@ -46,6 +47,7 @@ internal fun OrderGroups(
             Column(Modifier.semantics { collectionInfo = CollectionInfo(ids.size, 1) }) {
                 ids.forEachIndexed { index, id -> key(id) {
                     val row = item(id)
+                    val canToggle = if (active) shown.size > minShown else shown.size < maxShown
                     val requester = remember { FocusRequester() }
                     var delta by remember(shown) { mutableFloatStateOf(0f) }
                     fun move(to: Int): Boolean {
@@ -75,11 +77,11 @@ internal fun OrderGroups(
                         Row(row.modifier.fillMaxWidth().graphicsLayer { translationY = delta }.background(settingsCardColor()),
                             verticalAlignment = Alignment.CenterVertically) {
                             Row(Modifier.weight(1f).settingsFocusRing().semantics { collectionItemInfo = CollectionItemInfo(index, 1, 0, 1); customActions = actions }
-                                .toggleable(active, enabled = !active || !keepOne || shown.size > 1, role = Role.Checkbox) { checked ->
+                                .toggleable(active, enabled = canToggle, role = Role.Checkbox) { checked ->
                                     commit(if (checked) shown + id else shown - id)
                                 }.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Checkbox(active, null)
+                                Checkbox(active, null, enabled = canToggle)
                                 Icon(row.icon, null, Modifier.size(24.dp))
                                 Text(row.title, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 21.sp)
                             }

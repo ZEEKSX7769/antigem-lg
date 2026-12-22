@@ -1,5 +1,7 @@
 package ai.antigem.ui.notes
 
+import ai.antigem.ui.components.pageImePadding
+import ai.antigem.ui.components.LocalBottomSpace
 import ai.antigem.theme.ChatType
 import ai.antigem.theme.ModernUi
 import ai.antigem.ui.components.LocalChatPage
@@ -184,7 +186,7 @@ fun NotesScreen(
     ToolScaffold(
         modifier = modifier.fillMaxSize().pageWallpaper(),
         visible = isVisible,
-        snackbarHost = { SnackbarHost(snackbar, Modifier.navigationBarsPadding().imePadding()) }
+        snackbarHost = { SnackbarHost(snackbar, Modifier.navigationBarsPadding().pageImePadding().padding(bottom = LocalBottomSpace.current)) }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             if (openNote != null) {
@@ -303,7 +305,9 @@ private fun NotesList(
                 }
             },
             floatingActionButton = {
-                Box(Modifier.navigationBarsPadding()) {
+                Box(Modifier.navigationBarsPadding()
+                    .then(if (LocalBottomSpace.current > 0.dp) Modifier.pageImePadding() else Modifier)
+                    .padding(bottom = LocalBottomSpace.current)) {
                     ToolAddButton(L.notes.screen.new) { dismiss ->
                         ChatMenuRow(L.notes.screen.note, Icons.Outlined.EditNote) {
                             dismiss()
@@ -337,7 +341,7 @@ private fun NotesList(
                             userScrollEnabled = listBounce.userScrollEnabled,
                             overscrollEffect = listBounce.overscrollEffect,
                             contentPadding = PaddingValues(start = 16.dp, end = 16.dp,
-                                top = bars.calculateTopPadding() + 10.dp, bottom = 96.dp),
+                                top = bars.calculateTopPadding() + 10.dp, bottom = 96.dp + LocalBottomSpace.current),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             if (pinned.isNotEmpty()) {
@@ -523,7 +527,7 @@ private fun NoteEditor(note: Note, onBack: () -> Unit, onDelete: () -> Unit) {
             Modifier
                 .align(Alignment.CenterHorizontally).widthIn(max = 820.dp).fillMaxSize()
                 // outside the scroll: the scrolled area ends at the top of the keyboard, so text scrolled into view isn't behind it
-                .imePadding()
+                .pageImePadding().padding(bottom = LocalBottomSpace.current)
                 .bouncyVerticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)

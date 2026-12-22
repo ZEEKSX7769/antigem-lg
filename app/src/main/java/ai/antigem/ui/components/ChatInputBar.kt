@@ -689,7 +689,7 @@ fun ChatInputBar(
     BoxWithConstraints(modifier.fillMaxWidth()) {
         // Share one bounded area for notices, pending decisions, files and both kinds
         // of queue. The field and its action row never scroll away with this column.
-        val editorReserve = if (isLiveDictating) 192.dp else 144.dp
+        val editorReserve = (if (isLiveDictating) 192.dp else 144.dp) + embeddedTabHeight()
         val accessoryLimit = minOf(maxHeight * .60f, (maxHeight - editorReserve).coerceAtLeast(0.dp))
         val accessoryScroll = key(cascadeId) { rememberScrollState() }
         Column(Modifier.fillMaxWidth().then(if (expanded) Modifier.fillMaxHeight() else Modifier)) {
@@ -744,12 +744,10 @@ fun ChatInputBar(
                 }
             }
             val gap = if (appQueue != null || queuedMessages.isNotEmpty() || attachments.isNotEmpty()) 8.dp else 14.dp
-            Column(
-                Modifier.fillMaxWidth().weight(1f, fill = expanded)
-                    .onSizeChanged { overlays?.inputHeightPx = it.height }
-                    .padding(start = 14.dp, end = 14.dp, top = gap, bottom = 10.dp)
-                    .composerPanel(voice, cancelling)
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
+            ComposerPanel(
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = expanded)
+                    .onSizeChanged { overlays?.inputHeightPx = it.height },
+                expanded = expanded, topPadding = gap, voice = voice, cancelling = cancelling
             ) {
                 if (isRecordingAudio) {
                     RecordingControls(

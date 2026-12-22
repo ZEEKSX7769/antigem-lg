@@ -265,9 +265,10 @@ fun FloatingSwitcherWidget(
 
     // The keyboard's final height, not the animated one: the screens lay out with the final height too (the chat's
     // input bar jumps there at once), so the widget moves together with them in one step instead of two.
-    val imeBottomPx = WindowInsets.imeAnimationTarget.getBottom(density).toFloat()
+    val imeBottomPx = pageImeTarget().getBottom(density).toFloat()
     val navBarsBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
-    val effectiveBottomInset = maxOf(imeBottomPx, navBarsBottomPx)
+    val barClearance = LocalBottomSpace.current
+    val effectiveBottomInset = maxOf(imeBottomPx, navBarsBottomPx) + with(baseDensity) { barClearance.toPx() }
     // Only while the keyboard is open: with it closed the widget stays wherever the user dragged it.
     val bottomAreaTopInRootPx = if (imeBottomPx > navBarsBottomPx) bottomAreaTopPx() else null
     val bottomAreaGapPx = with(baseDensity) { 8.dp.toPx() }

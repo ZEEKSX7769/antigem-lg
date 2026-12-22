@@ -1,5 +1,7 @@
 package ai.antigem.ui.files
 
+import ai.antigem.ui.components.pageImePadding
+import ai.antigem.ui.components.LocalBottomSpace
 import ai.antigem.ui.components.ToolAddButton
 import ai.antigem.ui.components.capturePage
 import ai.antigem.ui.components.rememberPane
@@ -604,6 +606,7 @@ fun FileExplorer(
         }
     }
 
+    val navigation = if (inDialog) 0.dp else LocalBottomSpace.current
     // The floating button samples the file viewport, never itself or an open menu.
     val filesPage = if (isVisible && loaded && !selecting && !searching &&
         ModernUi.effects && ModernUi.effectsAvailable(LocalView.current)
@@ -776,7 +779,9 @@ fun FileExplorer(
             }
         },
         bottomBar = {
-            Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding()
+                .then(if (inDialog) Modifier.imePadding() else Modifier.pageImePadding())
+                .padding(bottom = navigation)) {
                 AnimatedVisibility(busy != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
@@ -858,7 +863,14 @@ fun FileExplorer(
         }
     ) { padding ->
         CompositionLocalProvider(LocalExplorerSide provides side) {
-        Box(Modifier.fillMaxSize().capturePage(filesPage).padding(padding)) {
+        // The scaffold lifts its actions and FAB. Let scrolling rows continue below
+        // the controls, keeping the final item fully reachable in both layouts.
+        val underBar = if (loaded && entries.isNotEmpty() && !selecting && !searching &&
+            busy == null && ExplorerClipboard.entries.isEmpty()) navigation else 0.dp
+        Box(Modifier.fillMaxSize().capturePage(filesPage).padding(
+            top = padding.calculateTopPadding(),
+            bottom = (padding.calculateBottomPadding() - underBar).coerceAtLeast(0.dp)
+        )) {
             // the phone tab without storage access: what to do, and a reload once it is allowed
             var storageOk by remember(side) { mutableStateOf(side != ExplorerSide.PHONE || ai.antigem.data.local.TermuxStorageSetupManager.hasStoragePermission(context)) }
             if (!storageOk) {
@@ -932,7 +944,7 @@ fun FileExplorer(
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(108.dp),
                             state = gridState,
-                            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 120.dp),
+                            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 120.dp + underBar),
                             modifier = Modifier.fillMaxSize().bounceWhenNotScrollable(!gridCanScroll, listBounce),
                             userScrollEnabled = gridCanScroll,
                             overscrollEffect = listBounce
@@ -953,7 +965,7 @@ fun FileExplorer(
                         LazyColumn(
                             Modifier.fillMaxSize().bounceWhenNotScrollable(!rowsCanScroll, listBounce),
                             state = rowsState,
-                            contentPadding = PaddingValues(top = 4.dp, bottom = 120.dp),
+                            contentPadding = PaddingValues(top = 4.dp, bottom = 120.dp + underBar),
                             userScrollEnabled = rowsCanScroll,
                             overscrollEffect = listBounce
                         ) {

@@ -1,5 +1,12 @@
 package ai.antigem.ui.browser
 
+import ai.antigem.AppViewMode
+import ai.antigem.ui.components.BottomBarSidePadding
+import ai.antigem.ui.components.BottomBarVerticalPadding
+import ai.antigem.ui.components.EmbeddedTabs
+import ai.antigem.ui.components.LocalEmbeddedNavigation
+import ai.antigem.ui.components.pageDrawingInsets
+import ai.antigem.ui.components.pageImePadding
 import ai.antigem.ui.components.ChatPickerSheet
 import ai.antigem.ui.components.ChatHeaderButton
 import ai.antigem.ui.components.bouncyVerticalScroll
@@ -84,7 +91,6 @@ import androidx.compose.ui.graphics.toArgb
 
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -173,11 +179,6 @@ fun BrowserScreen(
     var showClearDataConfirm by remember { mutableStateOf(false) }
     var showCdpEndpoint by remember { mutableStateOf(false) }
     var isControlsVisible by remember { mutableStateOf(true) }
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    var footerHeightPx by remember { mutableFloatStateOf(0f) }
-    // The bottom bar is fixed like the top bar: the page area always ends right above it, so it never covers the page
-    val navBarBottomPx = WindowInsets.navigationBars.getBottom(density)
-    val footerOverlapDp = with(density) { (footerHeightPx - navBarBottomPx).coerceAtLeast(0f).toDp() }
 
     val context = LocalContext.current
     val focusRequester = remember { FocusRequester() }
@@ -686,115 +687,97 @@ fun BrowserScreen(
             }
         },
         bottomBar = {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onGloballyPositioned { coords ->
-                        if (coords.size.height > 0) {
-                            footerHeightPx = coords.size.height.toFloat()
+            BrowserFooter(overview = false) {
+                val canGoBack = activeTab?.canGoBack == true || activeTab?.webView?.canGoBack() == true
+                val canGoForward = activeTab?.canGoForward == true || activeTab?.webView?.canGoForward() == true
+
+                BrowserBarIconButton(
+                    icon = Icons.Rounded.ChevronLeft,
+                    contentDescription = L.common.back,
+                    enabled = canGoBack,
+                    iconSize = 30.dp,
+                    onClick = {
+                        if (activeTab?.webView?.canGoBack() == true) {
+                            activeTab.webView?.goBack()
                         }
-                    },
-                color = barBackgroundColor
-            ) {
-                // The native WebView ends above this bar. Use the navigation pill's solid material.
-                Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.Center) {
-                    Row(
-                        modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().height(52.dp)
-                            .navigationPillGlass(CircleShape, null).padding(horizontal = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val canGoBack = activeTab?.canGoBack == true || activeTab?.webView?.canGoBack() == true
-                        val canGoForward = activeTab?.canGoForward == true || activeTab?.webView?.canGoForward() == true
+                    }
+                )
 
-                        BrowserBarIconButton(
-                            icon = Icons.Rounded.ChevronLeft,
-                            contentDescription = L.common.back,
-                            enabled = canGoBack,
-                            iconSize = 30.dp,
-                            onClick = {
-                                if (activeTab?.webView?.canGoBack() == true) {
-                                    activeTab.webView?.goBack()
-                                }
-                            }
-                        )
+                BrowserBarIconButton(
+                    icon = Icons.Rounded.ChevronRight,
+                    contentDescription = L.browser.screen.forward,
+                    enabled = canGoForward,
+                    iconSize = 30.dp,
+                    onClick = {
+                        if (activeTab?.webView?.canGoForward() == true) {
+                            activeTab.webView?.goForward()
+                        }
+                    }
+                )
 
-                        BrowserBarIconButton(
-                            icon = Icons.Rounded.ChevronRight,
-                            contentDescription = L.browser.screen.forward,
-                            enabled = canGoForward,
-                            iconSize = 30.dp,
-                            onClick = {
-                                if (activeTab?.webView?.canGoForward() == true) {
-                                    activeTab.webView?.goForward()
-                                }
-                            }
-                        )
+                BrowserBarIconButton(
+                    icon = if (isHomePage) Icons.Rounded.Home else Icons.Outlined.Home,
+                    contentDescription = L.common.home,
+                    tint = if (isHomePage) ClaudeTerracotta else null,
+                    onClick = {
+                        sessionManager.openUrl("about:blank", tabId = activeTabId, newTab = false)
+                        textFieldValue = TextFieldValue("")
+                    }
+                )
 
-                        BrowserBarIconButton(
-                            icon = if (isHomePage) Icons.Rounded.Home else Icons.Outlined.Home,
-                            contentDescription = L.common.home,
-                            tint = if (isHomePage) ClaudeTerracotta else null,
-                            onClick = {
-                                sessionManager.openUrl("about:blank", tabId = activeTabId, newTab = false)
-                                textFieldValue = TextFieldValue("")
-                            }
-                        )
-
-                        // Tab switcher: rounded counter square
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .clickable(
-                                    role = Role.Button,
-                                    onClickLabel = L.browser.screen.openTabSwitcher
-                                ) {
-                                    activeTab?.capturePreview()
-                                    showTabOverview = true
-                                },
-                            contentAlignment = Alignment.Center
+                // Tab switcher: rounded counter square
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = L.browser.screen.openTabSwitcher
                         ) {
-                            val tabCount = tabs.size.coerceAtLeast(1)
-                            Box(
-                                modifier = Modifier
-                                    .size(23.dp)
-                                    .border(
-                                        BorderStroke(1.8.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)),
-                                        RoundedCornerShape(7.dp)
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (tabCount > 99) ":)" else "$tabCount",
-                                    fontSize = if (tabCount > 9) 10.sp else 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
-                                    modifier = Modifier.clearAndSetSemantics {
-                                        contentDescription = L.browser.screen.tabsCount(tabCount)
-                                    }
-                                )
+                            activeTab?.capturePreview()
+                            showTabOverview = true
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    val tabCount = tabs.size.coerceAtLeast(1)
+                    Box(
+                        modifier = Modifier
+                            .size(23.dp)
+                            .border(
+                                BorderStroke(1.8.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)),
+                                RoundedCornerShape(7.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (tabCount > 99) ":)" else "$tabCount",
+                            fontSize = if (tabCount > 9) 10.sp else 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                            modifier = Modifier.clearAndSetSemantics {
+                                contentDescription = L.browser.screen.tabsCount(tabCount)
                             }
-                        }
-
-                        BrowserBarIconButton(
-                            icon = Icons.Outlined.Menu,
-                            contentDescription = L.browser.screen.moreOptions,
-                            tint = if (showMoreMenu) MaterialTheme.colorScheme.primary else null,
-                            onClick = { showMoreMenu = true }
                         )
                     }
                 }
+
+                BrowserBarIconButton(
+                    icon = Icons.Outlined.Menu,
+                    contentDescription = L.browser.screen.moreOptions,
+                    tint = if (showMoreMenu) MaterialTheme.colorScheme.primary else null,
+                    onClick = { showMoreMenu = true }
+                )
             }
         }
     ) { paddingValues ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = paddingValues.calculateTopPadding())
+                // The measured footer includes both rows and any bottom insets it used.
+                .padding(paddingValues)
+                .consumeWindowInsets(paddingValues)
                 .navigationBarsPadding()
-                .imePadding()
+                .pageImePadding()
         ) {
             // Persistent WebViews in fixed full-screen overlay architecture
             val coveredForTalkBack = ai.antigem.ui.components.LocalCoveredForTalkBack.current
@@ -812,7 +795,6 @@ fun BrowserScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(bottom = footerOverlapDp)
                             .graphicsLayer {
                                 alpha = if (isActive && !isHomePage) 1f else 0f
                                 translationX = if (isActive && !isHomePage) 0f else -20000f
@@ -924,7 +906,6 @@ fun BrowserScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(bottom = footerOverlapDp)
                         .hiddenWhileOffscreen(!isAddressFocused)
                 ) {
                     SpeedDialHomeView(
@@ -1100,6 +1081,42 @@ private fun browserDisplayHost(url: String): String {
     if (host.isNullOrBlank()) return url
     val port = uri.port
     return host.removePrefix("www.") + if (port > 0) ":$port" else ""
+}
+
+/** Keep a solid surface over the native WebView, including in the tab switcher. */
+@Composable
+private fun BrowserFooter(overview: Boolean, controls: @Composable RowScope.() -> Unit) {
+    val nav = LocalEmbeddedNavigation.current
+    val insets = if (nav != null) {
+        pageDrawingInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+    } else WindowInsets.navigationBars
+    val edges = when {
+        nav != null -> Modifier.padding(start = BottomBarSidePadding, end = BottomBarSidePadding,
+            top = 6.dp, bottom = BottomBarVerticalPadding)
+        overview -> Modifier
+        else -> Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+    }
+    val panel = when {
+        nav != null -> Modifier.widthIn(max = maxOf(480.dp, nav.panelWidth))
+            .navigationPillGlass(RoundedCornerShape(24.dp), null)
+        overview -> Modifier
+        else -> Modifier.widthIn(max = 480.dp).navigationPillGlass(CircleShape, null)
+    }
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
+        Box(Modifier.fillMaxWidth().windowInsetsPadding(insets).then(edges), contentAlignment = Alignment.Center) {
+            Column(panel.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(
+                    modifier = Modifier.then(if (nav != null) Modifier.widthIn(max = 480.dp) else Modifier)
+                        .fillMaxWidth().height(if (overview) 54.dp else 52.dp)
+                        .padding(horizontal = if (overview) 16.dp else 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = controls
+                )
+                EmbeddedTabs(AppViewMode.BROWSER)
+            }
+        }
+    }
 }
 
 @Composable
@@ -1929,42 +1946,32 @@ private fun TabOverviewScreen(
             }
         },
         bottomBar = {
-            Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .height(54.dp)
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            BrowserFooter(overview = true) {
+                // "Delete all" on bottom left
+                TextButton(
+                    onClick = { showDeleteAllConfirm = true },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
                 ) {
-                    // "Delete all" on bottom left
-                    TextButton(
-                        onClick = { showDeleteAllConfirm = true },
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        )
-                    ) {
-                        Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(L.browser.screen.deleteAll, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                    Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(L.browser.screen.deleteAll, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
 
-                    // "+" New Tab on bottom right
-                    Button(
-                        onClick = onNewTab,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        shape = CircleShape,
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(L.common.newTab, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                    }
+                // "+" New Tab on bottom right
+                Button(
+                    onClick = onNewTab,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(L.common.newTab, fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

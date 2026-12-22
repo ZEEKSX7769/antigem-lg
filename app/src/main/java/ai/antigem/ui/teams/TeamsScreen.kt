@@ -1,5 +1,6 @@
 package ai.antigem.ui.teams
 
+import ai.antigem.ui.components.LocalBottomSpace
 import ai.antigem.theme.ChatType
 import ai.antigem.theme.EtaSurface
 import ai.antigem.theme.LocalChatScheme
@@ -94,6 +95,9 @@ sealed interface TeamsRoute {
     /** A team from a template (null) or an imported file, for the user to review. */
     data class Plan(val imported: ai.antigem.data.teams.share.TeamPlan?) : TeamsRoute
 }
+
+internal val TeamsRoute.usesChatSurface: Boolean
+    get() = this == TeamsRoute.Home || this is TeamsRoute.TeamRoute || this is TeamsRoute.ChatRoute
 
 /** The Teams page (docs/teams/08-ui.md): People and Chats; a member's page; the member editor; Settings → Teams. */
 @Composable
@@ -197,15 +201,16 @@ internal fun TeamsScreen(
                                 onOpenWork = { sid -> TeamCore.sessionRow(sid)?.let(openChat) })
                         }
                     }
-                    when (page.route) {
-                        TeamsRoute.Home, is TeamsRoute.TeamRoute, is TeamsRoute.ChatRoute -> EtaSurface(LocalChatScheme.current) {
+                    if (page.route.usesChatSurface) {
+                        EtaSurface(LocalChatScheme.current) {
                             val agent by vm.newChatAgent.collectAsState()
                             ChatWindow(
                                 visible = active, pageVisible = active, conversation = "teams:${page.id}",
                                 agent = agent
                             ) { body() }
                         }
-                        else -> body()
+                    } else {
+                        Box(Modifier.fillMaxSize().padding(bottom = LocalBottomSpace.current)) { body() }
                     }
                 }
             }
@@ -263,7 +268,7 @@ private fun TeamsHome(
             val shape = RoundedCornerShape(28.dp)
             Box(Modifier.fillMaxWidth()
                 .windowInsetsPadding(chatDrawingInsets().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-                .padding(16.dp), contentAlignment = Alignment.CenterEnd) {
+                .padding(bottom = LocalBottomSpace.current).padding(16.dp), contentAlignment = Alignment.CenterEnd) {
                 Row(
                     Modifier.heightIn(min = 52.dp).chatAnchor(anchor, 26.dp)
                         .navigationPillGlass(shape, LocalChatPage.current).clip(shape)

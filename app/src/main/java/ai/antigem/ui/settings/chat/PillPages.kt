@@ -156,7 +156,7 @@ internal fun FloatingPillsSubScreen(
                     keywords = "switcher reorder hide pages items")) {
                     SettingsGroupLabel(L.settings.dialog.customizeIconsOrder)
                     // Network only while the Network Interceptor is on (Settings → Network Interceptor)
-                    val allAvailable = listOf("chat", "ide", "terminal", "browser", "notes", "files", "run", "private", "teams", "network")
+                    val allAvailable = ai.antigem.data.preferences.BottomNavigation.pages
                         .filter { it != "network" || netcapOn }
                     fun save(updated: List<String>) {
                         val next = updated.toMutableList()
@@ -166,7 +166,7 @@ internal fun FloatingPillsSubScreen(
                         }
                         onSetFloatingSwitcherItems(next)
                     }
-                    OrderGroups(visible, allAvailable, true, ::save) { itemId ->
+                    OrderGroups(visible, allAvailable, minShown = 1, save = ::save) { itemId ->
                         val itemLabel = pillPageTitle(itemId)
                         val target = when (itemId) {
                             "chat" -> Modifier.searchableSetting(SettingsSection.PILL_PAGES, L.common.chat)
@@ -190,7 +190,7 @@ internal fun FloatingPillsSubScreen(
     }
 }
 
-private fun pillPageTitle(itemId: String) = when (itemId) {
+internal fun pillPageTitle(itemId: String) = when (itemId) {
     "chat" -> L.common.chat
     "ide" -> L.settings.dialog.ideCodeEditor
     "terminal" -> L.common.terminal

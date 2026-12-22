@@ -1,5 +1,8 @@
 package ai.antigem.ui.run
 
+import ai.antigem.ui.components.pageImePadding
+import ai.antigem.ui.components.LocalBottomSpace
+import ai.antigem.ui.components.pageDrawingInsets
 import ai.antigem.ui.components.AppDropdownMenu
 import android.content.Context
 import androidx.activity.compose.BackHandler
@@ -393,7 +396,7 @@ private fun CommandsView(
     val hiddenIdeOnly = projectConfigs.size - usableProject.size
     val suggestedCount = suggested.sumOf { it.templates.size }
 
-    Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
+    Column(Modifier.fillMaxSize().navigationBarsPadding().pageImePadding()) {
         FolderRow(folder, activeProjectPath, ideProjects, recent, onPickFolder, onBrowse)
 
         Row(
@@ -758,6 +761,7 @@ private fun RunsView(
         }
         return
     }
+    ai.antigem.ui.components.TerminalBottomEdge(ai.antigem.AppViewMode.RUN)
     Column(Modifier.fillMaxSize()) {
         // one tab per run (Metro and a build side by side)
         Row(
@@ -888,10 +892,14 @@ private fun RunBubble(runs: List<RunEntry>, seen: Set<String>) {
         else -> AppColors.success
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val navigation = LocalBottomSpace.current
+    val clearance = if (navigation > 0.dp) Modifier
+        .windowInsetsPadding(pageDrawingInsets().only(WindowInsetsSides.Bottom))
+        .padding(bottom = navigation) else Modifier
+    BoxWithConstraints(Modifier.fillMaxSize().then(clearance)) {
         val sizePx = with(density) { 56.dp.toPx() }
-        val maxX = constraints.maxWidth - sizePx
-        val maxY = constraints.maxHeight - sizePx
+        val maxX = (constraints.maxWidth - sizePx).coerceAtLeast(0f)
+        val maxY = (constraints.maxHeight - sizePx).coerceAtLeast(0f)
         val startX = with(density) { 12.dp.toPx() }
         val startY = constraints.maxHeight * 0.62f
         Box(

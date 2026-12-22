@@ -10,8 +10,9 @@ import ai.antigem.ui.components.ChatPickerSheet
 import ai.antigem.ui.components.ComposerAction
 import ai.antigem.ui.components.ComposerButton
 import ai.antigem.ui.components.ComposerEditor
+import ai.antigem.ui.components.ComposerPanel
+import ai.antigem.ui.components.embeddedTabHeight
 import ai.antigem.ui.components.LocalChatPage
-import ai.antigem.ui.components.composerPanel
 import ai.antigem.ui.components.rememberBouncyLazyScroll
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -583,7 +584,7 @@ private fun TeamChatComposer(
         else -> ComposerAction.Send
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val accessoryLimit = minOf(maxHeight * .6f, (maxHeight - 120.dp).coerceAtLeast(0.dp))
+        val accessoryLimit = minOf(maxHeight * .6f, (maxHeight - 120.dp - embeddedTabHeight()).coerceAtLeast(0.dp))
         Column(Modifier.fillMaxWidth().then(if (expanded) Modifier.fillMaxHeight() else Modifier)) {
             Column(Modifier.fillMaxWidth().heightIn(max = accessoryLimit)
                 .verticalScroll(rememberScrollState(), reverseScrolling = true)) {
@@ -592,11 +593,9 @@ private fun TeamChatComposer(
                     lastWord, mentionBarForced, mention, reply, cancelReply
                 )
             }
-            Column(
-                Modifier.fillMaxWidth().weight(1f, fill = expanded)
-                    .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 10.dp)
-                    .composerPanel(voice = false, cancelling = false)
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
+            ComposerPanel(
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = expanded),
+                expanded = expanded, topPadding = 14.dp, voice = false, cancelling = false
             ) {
                 ComposerEditor(
                     state = input, hint = L.teams.teamChat.messagePlaceholder(chat.title),

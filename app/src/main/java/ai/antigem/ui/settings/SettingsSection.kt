@@ -31,6 +31,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     CHAT_HEADER({ L.settings.personal.chatHeader }, { L.settings.personal.chatHeaderHint }),
     CHAT_SIDEBAR({ L.settings.personal.chatSidebar }, { L.settings.personal.chatSidebarHint }),
     CHAT_JUMP({ L.settings.dialog.jumpToBottomButton }, { L.settings.dialog.jumpToBottomButtonHint }),
+    BOTTOM_NAVIGATION({ L.settings.bottomNav.title }, { L.settings.bottomNav.hint }),
     PILL_HANDLE({ L.settings.personal.pillHandle }, { L.settings.personal.pillHandleHint }),
     PILL_PAGES({ L.settings.dialog.pillGroupPages }, { L.settings.personal.pillPagesHint }),
     PILL_OVERVIEW({ L.settings.personal.pillAction }, { L.settings.personal.pillOverviewHint }),
@@ -270,7 +271,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
         LANGUAGE_STORE, LANGUAGE_CREATE -> LANGUAGE
         HOME_WIDGETS, HOME_LOOK, HOME_CHATS, HOME_MENU, HOME_SCRIPTS, HOME_TERMINAL, HOME_SECURITY -> HOME_SCREEN
         STEM_BUNDLE, STEM_INSTRUCTIONS -> STEM_RENDERING
-        MESSAGE_QUEUE, STEM_RENDERING, FLOATING_PILLS -> CHAT_NAVIGATION
+        MESSAGE_QUEUE, STEM_RENDERING, FLOATING_PILLS, BOTTOM_NAVIGATION -> CHAT_NAVIGATION
         ANTIGRAVITY, CLAUDE, OPENCODE, CODEX, DSH, LOCAL, AGENT_SELECTION -> AGENTS
         SERVERS, CONNECT_PC, GITHUB, GITLAB -> CONNECTIONS
         ADB_CONNECT, ANDROID_AUTOMATION, NETWORK_INTERCEPTOR, REA, ANDROID_DEV -> DEVICE_TOOLS

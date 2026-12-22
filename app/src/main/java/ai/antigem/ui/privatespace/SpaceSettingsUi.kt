@@ -1,5 +1,6 @@
 package ai.antigem.ui.privatespace
 
+import ai.antigem.ui.components.pageImePadding
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -311,7 +312,7 @@ private fun ChangePasswordScreen(onBack: () -> Unit, onDone: (newRecoveryKey: St
     Column(Modifier.fillMaxSize()) {
         SpaceTopBar(L.privateSpace.settings.changePassword, onBack = onBack)
         Column(
-            Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp),
+            Modifier.fillMaxSize().pageImePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(L.privateSpace.settings.changePasswordText, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))

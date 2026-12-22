@@ -24,6 +24,7 @@
 | [7 · Verification](07-verification.md) | Awaiting retest | User reported the previous update working. Remaining device and automation cases open |
 | [8 · Settings redesign](08-settings.md) | 8.0–8.0A complete · 8.0B implemented · 8.1 home inspected · 8.2 implemented · 8.3 and 8.4 implemented · 8.5–8.11 source passes | 8.2–8.11 awaiting compilation and phone review. Partial 8.0B main-window coverage. N09 fix and wider 8.1 checks pending |
 | [8.alpha · One choice at a time](08-settings/alpha.md) | α1–α8 in source | Pending manual review, uncompiled |
+| [Bottom navigation](#2026-12-22--bottom-navigation) | [Single icon bar](#2026-12-22--single-icon-bar), pinned pages, separate Pages order and keyboard handling | Initial version passed 43 tests. Icon-only revision awaiting compilation and phone review |
 | [Navigation pill customization](#2026-12-20--navigation-pill-customization) | Six handles, four layouts, independent sizing and [tap actions in Settings](#2026-12-20--pill-tap-actions-and-settings) | Compilation and phone review pending |
 | [Liquid glass and preview](#2026-12-20--liquid-glass-and-preview) | Optional Android rendering and [percentage blur](#2026-12-20--percentage-blur) in source | Compilation and phone review pending |
 | [Teams and group chat](#2026-12-17--teams-and-group-chat) | Phases 2–5 applied to the hub, team tabs and group conversations | Pending compilation and phone review |
@@ -35,6 +36,48 @@
 [Alpha onboarding](#2026-12-16--alpha-onboarding) and the [first-launch warning](#2026-12-17--alpha-onboarding--first-launch-warning) are separate changes. Source changes only, awaiting authorized verification.
 
 ## Phase log
+
+### 2026-12-22 · Bottom bar colors across pages
+
+Compared the surface and home chat palette in the pinned [Eta AgentAppTheme](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentAppTheme.kt#L182-L242) and the backdrop in [AgentAppShell](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentAppShell.kt#L164-L177) by Mangi-11 (GPLv3). AntiGem now uses the active page’s bottom surface for the standalone tabs, glass tint and system navigation area. Run and the IDE track their open terminal panels independently. Teams uses the same route choice for the page and the bar. Private Space keeps its solid background and supplies no capture layer.
+
+Source only. Compilation and phone review pending. Switch across all ten destinations in light and dark themes with glass on and off. Compare Run commands with live output, open and close an IDE terminal with a contrasting palette, and check Teams home, chat and member pages with gesture and three-button navigation.
+
+### 2026-12-22 · Keyboard and bottom navigation
+
+The user reported a second adjustment when the keyboard opened or closed. Compared [Eta’s AgentChatBody](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/AgentChatBody.kt#L1148-L1184) by Mangi-11 (GPLv3) with AntiGem’s [instant chat resize](#2026-12-16--phase-5-instant-chat-resizing-with-the-keyboard). With bottom navigation enabled, the page and bar now use the same keyboard target height from composition through measurement. The standalone bar leaves and returns with its reserved space. The chat behind history search retains its tabs. Dialogs and floating windows keep their own keyboard insets.
+
+Source only. Compilation and phone review pending. Open the keyboard and dismiss it with Back in Chat, Browser, Terminal and a note. Try Hide with keyboard both ways, with a scrolled conversation and at the latest reply. Open history search and check that the visible strip of chat stays still.
+
+### 2026-12-22 · Bottom navigation in Chat and Browser
+
+Compared the local copies of Mangi-11’s [Eta AgentChatBody](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/AgentChatBody.kt) and [AgentChatInputBar](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/AgentChatInputBar.kt) (GPLv3). The composer keeps Eta’s floating clearance when the tabs are absent. With tabs visible, the composer and Browser use the standalone bar’s 8 dp bottom gap above the safe inset. They share its tab widths and horizontal scroll position. The taller editor and its controls keep their side insets.
+
+Browser groups its toolbar or tab overview actions and the app icons inside one solid panel. The web page and shortcuts use the measured footer height. The main window no longer reserves a second bar below Browser.
+
+Source changes only. Compilation and phone review pending. Switch between Chat, Browser and Files with each bar size and a scrolled row of pins. Check the tab overview, last web page control, expanded composer, read-only and team chats, both keyboard settings, landscape cutouts and three-button navigation.
+
+### 2026-12-22 · Chat footer on wallpaper
+
+The phone capture of the earlier labeled bar showed a dark band around the input and a thin strip of wallpaper above the tabs. Compared Eta’s [AgentChatBody](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/AgentChatBody.kt) and [AgentChatInputBar](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/AgentChatInputBar.kt) (GPLv3). Eta fades to its plain surface. AntiGem now fades scrolled text into the cached wallpaper across the composer and navigation area, after recording the page for glass. Plain chat keeps the surface fade. Both controls retain their fine rims with no exterior shadow. The bar supplies corner clearance when visible.
+
+Source changes only. Check the new build over art, a photo and a plain surface while scrolling, with glass on and off, and with the keyboard open and closed.
+
+### 2026-12-22 · Single icon bar
+
+The Android bar and Settings preview share one capsule containing only pinned icons. The two-finger shortcut and TalkBack Pages action retain access to unpinned tools. Compared the inset spacing and glass treatment in [Eta’s AgentChatInputBar](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/AgentChatInputBar.kt) (GPLv3). AntiGem follows the active IDE and terminal backgrounds through the bottom inset. Settings now clips the scrollable content above a fixed navigation area so a row and tab cannot occupy the same touch region.
+
+Source changes only. Check the final Settings row, search jumps, pinned actions, gesture and three-button insets, custom terminal colors, light and dark IDE themes, and TalkBack. The earlier test results predate this change.
+
+### 2026-12-22 · Bottom navigation
+
+Compared Mangi-11’s pinned Eta [AgentAppShell](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/app/AgentAppShell.kt), [GlassBackdrop](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/GlassBackdrop.kt), [AgentChatBody](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/AgentChatBody.kt) and [AgentChatInputBar](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/AgentChatInputBar.kt) (GPLv3). AntiGem keeps the tall editor, agent and project actions, full-height message backing and separate control layer. The composer reserves space for the bar inside its measured footer. Settings, Notes, Files and Teams lists clear the last item while allowing scrolling behind the glass. Native panes and Private Space reserve a separate solid area.
+
+The optional main-window bar uses [Miuix 0.9.5-rc06 navigation materials](https://github.com/compose-miuix-ui/miuix/blob/v0.9.5-rc06/miuix-glass/src/commonMain/kotlin/top/yukonga/miuix/kmp/glass/GlassNavigationBar.kt) through AntiGem’s existing glass renderer. A custom indicator supports an unpinned destination, press and hold, drag feedback and release-only navigation. Prismal’s [bottom tabs](https://github.com/styropyr0/PrismalAGSL#bottom-tab-bar) inspired the interaction. No additional renderer or minimum API change. Floating pills remain the default. Bottom bar and Both offer an independent all-pages order. The preview draws the local Glass & motion sample and cannot change pages.
+
+Debug compilation and Settings index generation succeeded. All 43 tests passed across BottomNavigationTest, TabDragTest, SwitcherAppearanceTest, WindowHistoryTest, SettingsNavigationTest and SettingsSearchIndexTest. The six new cases cover saved preferences, Network visibility, page order and mirrored drags.
+
+On a phone, exercise all three styles, Back from Settings, switching with live tabs and terminal sessions, a cancelled drag, RTL, TalkBack, large text, split screen, both keyboard choices, gesture and three-button navigation, the last list item and fixed actions, grid reordering, solid surfaces, private content, and streaming over a wallpaper with glass on and off.
 
 ### 2026-12-21 · Phase 5 · Slash search
 

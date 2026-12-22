@@ -1,5 +1,6 @@
 package ai.antigem.ui.teams
 
+import ai.antigem.ui.components.pageImePadding
 import android.net.Uri
 import ai.antigem.ui.components.rememberFilePickerLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -111,7 +111,7 @@ fun TeamPlanPage(vm: ChatViewModel, imported: TeamPlan?, onBack: () -> Unit, onC
     var purpose by remember(plan) { mutableStateOf(plan.teams.firstOrNull()?.purpose.orEmpty()) }
     val hasMemory = plan.members.any { it.self.isNotBlank() || it.people.isNotBlank() || it.memory.isNotBlank() }
     var withMemory by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+    Box(Modifier.fillMaxSize().statusBarsPadding().pageImePadding()) {
         Column(Modifier.fillMaxSize()) {
             TeamsTopBar(title = if (imported == null) L.teams.planUi.newTeamFromATemplate else L.teams.planUi.importATeam, onBack = onBack)
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

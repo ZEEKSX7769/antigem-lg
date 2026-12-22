@@ -1,5 +1,6 @@
 package ai.antigem.ui.privatespace
 
+import ai.antigem.ui.components.pageImePadding
 import ai.antigem.theme.pageWallpaper
 import ai.antigem.theme.chatPartBackground
 import android.os.Build
@@ -319,7 +320,7 @@ private fun SetupPassword(onBack: () -> Unit, onStarted: () -> Unit, onCreated: 
     Column(Modifier.fillMaxSize()) {
         SpaceTopBar(L.privateSpace.setup.passwordTitle, onBack = onBack)
         Column(
-            Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp),
+            Modifier.fillMaxSize().pageImePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(L.privateSpace.setup.passwordIntro, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
@@ -686,7 +687,7 @@ private fun LockScreen(onClose: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         SpaceTopBar(L.privateSpace.title, onBack = onClose)
         Column(
-            Modifier.align(Alignment.CenterHorizontally).widthIn(max = 480.dp).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp),
+            Modifier.align(Alignment.CenterHorizontally).widthIn(max = 480.dp).fillMaxSize().pageImePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(Modifier.size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
@@ -870,7 +871,7 @@ private fun NewPasswordAfterRecovery(onClose: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         SpaceTopBar(L.privateSpace.recovery.newPasswordTitle, onBack = leave)
         Column(
-            Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp),
+            Modifier.fillMaxSize().pageImePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             InfoCard(Icons.Outlined.Key, L.privateSpace.recovery.newPasswordIntro, color = ClaudeTerracotta)

@@ -1,9 +1,14 @@
 package ai.antigem.ui.chat
 
+import ai.antigem.AppViewMode
 import ai.antigem.data.agent.agy.AgyProvider
 import ai.antigem.theme.ChatType
 import ai.antigem.theme.EtaSurface
 import ai.antigem.theme.LocalChatScheme
+import ai.antigem.ui.components.BottomBarSidePadding
+import ai.antigem.ui.components.BottomBarVerticalPadding
+import ai.antigem.ui.components.pageImeTarget
+import ai.antigem.ui.components.EmbeddedTabs
 import ai.antigem.ui.components.ChatWindow
 import ai.antigem.ui.components.ChatHeaderBand
 import ai.antigem.ui.components.ChatToast
@@ -2528,7 +2533,10 @@ fun ChatScreen(
 
     val chatFooter: @Composable ColumnScope.() -> Unit = {
         if (isReadOnlyChat) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), content = chatAccessories)
+            Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()), content = chatAccessories)
+            EmbeddedTabs(AppViewMode.CHAT, Modifier.padding(
+                horizontal = BottomBarSidePadding, vertical = BottomBarVerticalPadding
+            ))
         } else ChatInputBar(
             accessories = chatAccessories,
             pickerVisible = showModelSelector || showAttachmentSelector,
@@ -4278,7 +4286,8 @@ fun ChatScreen(
                 onDismiss = { currentToast = null },
                 modifier = Modifier
                     .navigationBarsPadding()
-                    .windowInsetsPadding(WindowInsets.imeAnimationTarget)
+                    .windowInsetsPadding(pageImeTarget())
+                    .padding(bottom = ai.antigem.ui.components.LocalBottomSpace.current)
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             )
         }
@@ -4290,7 +4299,8 @@ fun ChatScreen(
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .navigationBarsPadding()
-            .windowInsetsPadding(WindowInsets.imeAnimationTarget)
+            .windowInsetsPadding(pageImeTarget())
+            .padding(bottom = ai.antigem.ui.components.LocalBottomSpace.current)
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .zIndex(99999f)
     ) { data ->
@@ -4329,7 +4339,7 @@ fun ChatScreen(
             themeMode = themeMode,
             onSetThemeMode = { viewModel.setThemeMode(it) },
             onClose = { showThemePanel = false },
-            modifier = Modifier.align(Alignment.BottomCenter).zIndex(9999f)
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = ai.antigem.ui.components.LocalBottomSpace.current).zIndex(9999f)
         )
     }
             } // Chat, drawer and their popups

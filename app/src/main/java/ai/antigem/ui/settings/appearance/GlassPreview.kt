@@ -48,7 +48,7 @@ private object Sunset : Backdrop {
 
 // Let the sky, sun rings and ridges cross the lens rim. The same extra space
 // supplies real detail for the blur kernel and the refracted pixels at the edge.
-private fun DrawScope.sunset(w: Float, h: Float) {
+internal fun DrawScope.sunset(w: Float, h: Float) {
     val extent = maxOf(w, h)
     val sky = Brush.verticalGradient(
         listOf(Color(0xFF343185), Color(0xFFAD65BE), Color(0xFFFF8D79), Color(0xFFFFCE82)),
