@@ -1078,6 +1078,19 @@ class ClaudeChatBackend(
         }
     }
 
+    /** Detached, preview-only read. No shared transcript, selection or loadOlder state. */
+    internal suspend fun previewPage(id: String, cursor: String?, detail: String?): Pair<List<ChatMessage>, String?> {
+        val before = cursor?.toLong() ?: -1L
+        val page = client.history(id, full = true, tailBytes = PAGE_BYTES, previews = true, beforeOff = before).getOrThrow()
+        check(page.success)
+        val transcript = ClaudeTranscript().apply { reset(id) }
+        page.entries.forEach { transcript.applyHistory(it) }
+        transcript.finishHistory()
+        if (detail != null) transcript.applyFullResult(client.toolResult(id, detail).getOrThrow())
+        val next = page.first_off.takeIf { page.has_more && it >= 0 && (before < 0 || it < before) }
+        return transcript.toChatMessages() to next?.toString()
+    }
+
     /** Newest page first. Discard each transcript once memory has extracted its text. */
     internal suspend fun memoryPages(id: String, tailOnly: Boolean, consume: (List<ChatMessage>) -> Boolean) {
         var before = -1L

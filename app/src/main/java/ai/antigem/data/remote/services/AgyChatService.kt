@@ -275,11 +275,12 @@ class AgyChatService {
         hubUrl: String = AuthPreferences.currentHubUrl,
         stepsPage: exa.language_server_pb.Slice? = null,
         disableRehydration: Boolean = false,
-        executorPage: exa.language_server_pb.Slice? = null
+        executorPage: exa.language_server_pb.Slice? = null,
+        subscriberId: String = UUID.randomUUID().toString()
     ): Flow<exa.language_server_pb.StreamAgentStateUpdatesResponse> {
         val req = exa.language_server_pb.StreamAgentStateUpdatesRequest(
             conversation_id = cascadeId,
-            subscriber_id = UUID.randomUUID().toString(),
+            subscriber_id = subscriberId,
             trajectory_verbosity = exa.language_server_pb.ClientTrajectoryVerbosity.CLIENTTRAJECTORYVERBOSITY_CLIENT_TRAJECTORY_VERBOSITY_PROD_UI,
             initial_steps_page_bounds = stepsPage,
             // The engine reads only the last executor, never historical generator records.
@@ -289,6 +290,9 @@ class AgyChatService {
         )
         return AgyLanguageService.StreamAgentStateUpdates().asFlowSafely(req)
     }
+
+    suspend fun updateAgentStatePage(request: exa.language_server_pb.AgentStatePageUpdateRequest) =
+        AgyLanguageService.RequestAgentStatePageUpdate().executeSafely(request)
 
 
     /**

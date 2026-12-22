@@ -14,9 +14,16 @@ Settings uses the full screen and hides both the bar and floating pills. Use Bac
 To reach unpinned tools, tap with two fingers to open Pages. With TalkBack, focus a tab and choose Pages from its actions. To enable the gesture, open Settings → Chat & navigation → Navigation pills → Tap action & overview → Two-finger tap. Drag a page in the overview to change its order independently of the bar.
 Turn off Hide with keyboard to keep the bar above the keyboard when space permits. Glass effects and Liquid glass follow Settings → Appearance → Glass & motion. The bar stays solid over private content and native editors, terminals and browser pages.
 
+## Running commands
+A counter above the composer shows commands running for at least five seconds in the selected chat. Tap it to see elapsed time and whether each command is in the foreground or background. When available, Stop targets that command. Stop turn interrupts the assistant and can affect other commands in the turn. A background command may keep running. Review the confirmation before proceeding.
+
 ## Chat wallpaper
 Chat starts with no wallpaper. Open Settings → Appearance → Chat wallpaper and scroll below Fade. Tap a scene to apply it immediately. The selected scene has a checkmark. Choose None for a plain chat or Follow light and dark mode for Mountain Mist in light mode and Nebula in dark mode.
 Use Choose picture to pick a photo. AntiGem keeps a local copy that you can select again with My picture. Adjust Fade below the preview to make text easier to read. Photos and built-in scenes have separate fade settings. Soften the picture blurs the whole photo. For blur behind the chat controls, use Settings → Appearance → Glass & motion → Glass effects on a supported device.
+
+## Preview pet actions
+
+Open Settings → Appearance → Pets → Customize. Under **Try action**, tap any button to preview a reaction. Tap it again to replay it, or tap another button to switch reactions. For imported pets, **What it does while agents work** also lets you preview each animation state.
 
 ## New chat, agent and project
 Start a new chat with the new conversation button or the sidebar. Choose the agent before sending the first message. A conversation keeps its agent. To enable a missing one, open Settings → Agents → Manage agents. The agent picker layout is under Settings → Chat & navigation → Agent picker.
@@ -27,8 +34,13 @@ Tap the model name in the composer to search models, filter providers and see us
 Tap the sliders beside the model name for thinking, effort, mode, permissions, context or prompts. Available controls depend on the agent and model. A two-way choice may be a switch. For agent setup use Settings at the bottom of this menu, equivalent to Settings → Agents → the current agent. Back returns to chat.
 Approvals apply to the requested operation. Read the target and scope before allowing anything. A model's context window is the amount of conversation it can use. A provider's usage quota is a separate limit. Compact summarizes earlier messages and can lose detail. Preserve important instructions before compacting.
 
+## Variables in global context
+Open Settings → Agents → Global context. Under Your context, tap Add or open an entry. Place the cursor in the title or instructions, then tap Insert variable to see built-in examples and saved variables. Tap a name to insert it or replace selected text. You can also type `{{` and start a name for suggestions.
+Choose Add variable in the picker to create text or a Bash script reference. Save and insert saves the variable for all entries, even if you later discard the draft. Edit or delete saved variables under Context variables.
+Fill context variables applies to all regular chats. With it off, placeholders stay as written. Jarvis keeps placeholders. Tap Preview draft to see current values before saving the entry. Scripts run on send when enabled. To include a script’s output in the preview, tap Run script preview only for a script you trust. Tap Close, then Save to keep the entry.
+
 ## Which agent to configure
-Antigravity uses the agy hub. Check the account or custom provider, CLI and connection. Its cloud chats run on a separate machine. A phone file path alone cannot give that machine a file.
+Antigravity uses the agy hub. Check the account, CLI and connection. Its cloud chats run on a separate machine. A phone file path alone cannot give that machine a file.
 Claude Code uses the Claude CLI. Check sign-in or provider credentials, chat defaults, permission rules and memory in its own settings.
 Codex has account, usage, providers and permission settings. Plan mode and reasoning effort, when offered, are in the sliders menu.
 OpenCode uses its own server and providers. Build and Plan are modes inside OpenCode. They do not switch the chat to a different coding agent.
@@ -73,6 +85,10 @@ Notes and to-dos are for everyday material. Private Space has separate protectio
 ## Voice, Jarvis and Teams
 Read aloud plays an answer. Dictation turns speech into a draft. Live calls depend on agent and account support. Jarvis has separate voice, listening, wake and task preferences. When audio is missing check the relevant voice profile, quiet mode, microphone permission and playback route.
 Teams groups AI members with roles, tasks and their own conversations. Member preferences and knowledge can differ from an ordinary chat. Jarvis can coordinate tasks when its tools are configured. Never assume a task finished without a result.
+
+## Inspect a team member’s work
+In a group, team or side chat, tap the activity row above the composer to follow the current member. Tap the work summary under a new reply to see the steps recorded for that reply. Expand a tool to see its command and result. Thinking appears only when the agent provides it.
+Choose Open full chat for a read-only view of the member’s session. Expand the group in the chat drawer to open a member directly or revisit Earlier sessions. Use Older messages, Newer messages and Latest to move through history. Previous steps and Next steps move within long pages. For a large result, use View output when available. Older replies without a work link can still be explored through the drawer.
 
 ## Missing options, errors and recovery
 First identify the agent, model, connection and exact message. Check whether the relevant agent or feature is enabled. Some controls depend on installed components, the CPU architecture, release channel, account, permissions or server mode.

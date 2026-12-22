@@ -6,14 +6,14 @@ AntiGem tracks active shell commands separately from chat rows. A long chat can 
 
 | Agent | Foreground | Background and recovery | Stop |
 | --- | --- | --- | --- |
-| [Antigravity](agy.md) | Running steps by absolute index | Indexed task updates and the hub's `ListBackgroundTasks` filtered by conversation | One foreground step. Detached tasks are read-only. |
+| [Antigravity](agy.md) | Running steps by absolute index | Indexed task updates and the hub's `ListBackgroundTasks` filtered by conversation | One command by its original step index. |
 | [DeepSeek Harness](dsh.md) | Native job registration | Session jobs endpoint and settlement events | One job by session and job ID |
-| [OpenCode](opencode.md) | Shell calls on the bridge's global event stream | A shell ID survives tool success and turn end until its synthetic result arrives | Whole foreground turn only |
+| [OpenCode](opencode.md) | Shell calls on the bridge's global event stream | Native shell exits and synthetic results, with a shell list on SSE connection | One native shell, or the active turn for older foreground calls |
 | [Claude Code](claude.md) | Bash tool uses from the session process | Task events correlated with Bash, cleared on notification or process exit | Whole foreground turn only |
-| [Codex](codex.md) | In-progress command items of live turns | No detached process inventory in this integration | Original foreground turn only |
+| [Codex](codex.md) | In-progress command items of live turns | Live unified exec items survive their turn until item completion | Original foreground turn only |
 | Local | No shell execution | None | None |
 
-The new paths still need runtime validation against the installed agent versions. A bridge update is needed for the new HTTP routes.
+See the [live verification report](verification.md) for tested versions and limitations. OpenCode needs the updated bridge.
 
 ## Android chat
 

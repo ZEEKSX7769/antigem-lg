@@ -71,7 +71,7 @@ class AgyChatBackend(
 
     override suspend fun killRunningCommand(command: RunningCommand): Boolean {
         val index = command.stepIndex ?: return false
-        if (!canStop(command, RunningCommandKillScope.COMMAND) || command.isBackground ||
+        if (!canStop(command, RunningCommandKillScope.COMMAND) ||
             activeStreamConversationId != command.conversationId) return false
         return agyHubClient.cancelCascadeSteps(command.conversationId, listOf(index)).isSuccess
     }
@@ -1712,17 +1712,19 @@ class AgyChatBackend(
                 kotlinx.coroutines.coroutineScope {
                     val collector = launch {
                         try {
-                            agyHubClient.streamAgentStateUpdates(conversationId, hubUrl, page.steps, probeNoRehydrate, page.executors).collect { resp ->
+                            val subscriber = UUID.randomUUID().toString()
+                            agyHubClient.streamAgentStateUpdates(conversationId, hubUrl, page.steps, probeNoRehydrate, page.executors, subscriber).collect { resp ->
                                 val update = resp.update ?: return@collect
                                 currentCoroutineContext().ensureActive()
                                 val previousFrame = lastFrame.getAndSet(-1L)
                                 val history = previousFrame == 0L
                                 val wasRunning = trajectoryEngine.isRunning
+                                val trajectory = update.main_trajectory_update
+                                val su = trajectory?.steps_update
+                                val meta = trajectory?.executor_metadatas_update
+                                val n = meta?.total_length ?: 0
+                                if (n > 0) executorHint = conversationId to n
                                 if (history) {
-                                    val su = update.main_trajectory_update?.steps_update
-                                    val meta = update.main_trajectory_update?.executor_metadatas_update
-                                    val n = meta?.total_length ?: 0
-                                    if (n > 0) executorHint = conversationId to n
                                     retryPage = page.adjust(
                                         su?.total_length ?: 0,
                                         if (su == null || su.steps.isEmpty()) -1 else su.indices.lastOrNull() ?: su.steps.lastIndex,
@@ -1732,9 +1734,26 @@ class AgyChatBackend(
                                     val first = su?.indices?.firstOrNull() ?: 0
                                     loadedFrom[conversationId] = first
                                     ignoredPage = if (page.steps.start_index > 0 && first == 0) conversationId else null
+                                } else if (trajectory != null && page.clipped(trajectory)) {
+                                    // Do not publish a false end of turn. Keep the last good list
+                                    // visible while the same read loop obtains a complete tail.
+                                    page = AgyHistoryRequest(
+                                        maxOf(su?.total_length ?: 0, trajectoryEngine.totalStepsLength), tail,
+                                        executorHint?.takeIf { it.first == conversationId }?.second ?: 0
+                                    )
+                                    retryPage = true
+                                    throw CancellationException("AGY live page exhausted")
                                 }
                                 applyStreamFrame(conversationId, hubUrl, resp, update, history, page)
                                 established = true
+                                if (history) {
+                                    val request = page.livePage(conversationId, subscriber)
+                                    launch {
+                                        // Keep reading during the RPC. A late response can only
+                                        // affect this subscription, never a later page or chat.
+                                        withTimeoutOrNull(3_000L) { agyHubClient.updateAgentStatePage(request) }
+                                    }
+                                }
                                 // Status-only heartbeats cannot hide a missing tail.
                                 val progressed = history || wasRunning != trajectoryEngine.isRunning ||
                                     !update.main_trajectory_update?.steps_update?.steps.isNullOrEmpty()
@@ -1763,18 +1782,22 @@ class AgyChatBackend(
                                 continue
                             }
                             val run = _streamRun.value?.takeIf { it.conversationId == conversationId } ?: continue
-                            val summary = _conversations.value.find { it.id == conversationId } ?: continue
-                            val healthy = if (summary.isCloud) cloudSyncHealthy else summariesLive
-                            val steps = trajectoryEngine.totalStepsLength
+                            val summary = _conversations.value.find { it.id == conversationId }
+                                ?.takeIf { if (it.isCloud) cloudSyncHealthy else summariesLive }
+                            val steps = trajectoryEngine.receivedStepsLength
+                            // Cloud summaries can omit step_count. The stream's own total
+                            // still tells us about a missing tail, even without a sidebar.
+                            val expected = maxOf(trajectoryEngine.totalStepsLength, summary?.stepCount ?: 0)
+                            val running = summary?.isRunning ?: run.loopRunning
                             // The sidebar may still be waiting for a just-sent prompt. Once it
                             // advances, recover even before the optimistic send timer expires.
-                            if (!healthy || (hasPendingSend(conversationId) && !summary.isRunning && summary.stepCount <= steps)) {
+                            if (expected <= steps && (summary == null || (hasPendingSend(conversationId) && !running))) {
                                 watchdog.resetTimer()
                                 continue
                             }
-                            if (watchdog.shouldRefresh(now, now - frameAt, run.loopRunning, steps, summary.isRunning, summary.stepCount)
+                            if (watchdog.shouldRefresh(now, now - frameAt, run.loopRunning, steps, running, expected)
                                 && lastFrame.get() == frameAt) {
-                                Log.w("CHAT_OPEN_DEBUG", "Refreshing stale AGY chat $conversationId: steps $steps/${summary.stepCount}, running ${run.loopRunning}/${summary.isRunning}")
+                                Log.w("CHAT_OPEN_DEBUG", "Refreshing stale AGY chat $conversationId: steps $steps/$expected, running ${run.loopRunning}/$running")
                                 stale = true
                                 collector.cancel()
                                 break

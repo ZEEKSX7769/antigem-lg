@@ -2,11 +2,11 @@
 
 ## Implemented backend
 
-[AgyCommands](../../app/src/main/java/ai/antigem/data/agent/agy/AgyCommands.kt) belongs to the chat backend and survives a trajectory engine reset. Foreground steps use absolute indices. Background task slots use their own indices and total length. A missing update leaves background state alone. An explicitly empty task list or fully idle frame clears it. Shell tasks are filtered by tool name or step type and replace their corresponding foreground command.
+[AgyCommands](../../app/src/main/java/ai/antigem/data/agent/agy/AgyCommands.kt) belongs to the chat backend and survives a trajectory engine reset. Foreground steps use absolute indices. While executing, a generic step can carry the command in `generic.args.CommandLine`. The step can acquire a task ID before the task list changes. Keep the original timer and row during that transition. Background task slots use their own indices and total length. A missing update leaves background state alone. An explicitly empty task list or fully idle frame clears it. Shell tasks are filtered by tool name or step type and replace their corresponding foreground command.
 
 The full [service definition](../../proto_generator/protos/LanguageServerService.proto) includes `ListBackgroundTasks`. The Android schema and its filter now include this RPC. It takes an empty request and returns `RunningBackgroundTask(conversation_id, task)` entries. The chat service discards entries for other conversations. An initial frame without a complete task list or an incomplete indexed update can request a fresh list. A revision guard prevents a delayed response from undoing newer state.
 
-Only foreground steps use `CancelCascadeSteps`. The action never sends `CancelCascadeInvocation` as a fallback. Detached task cancellation remains unverified.
+Foreground and detached commands use `CancelCascadeSteps` with the absolute step index. The action never sends `CancelCascadeInvocation` as a fallback.
 
 ## Original protocol study
 

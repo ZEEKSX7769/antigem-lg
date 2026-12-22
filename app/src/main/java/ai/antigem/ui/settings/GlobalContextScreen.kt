@@ -1,6 +1,12 @@
 package ai.antigem.ui.settings
 
 import ai.antigem.ui.settings.components.settingsScroll
+import ai.antigem.ui.settings.search.searchTarget
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -138,7 +144,12 @@ fun GlobalContextScreen() {
                     Text(L.settings.globalContext.yourContext, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Text(L.settings.globalContext.yourOwnInstructionsForEveryChat, fontSize = 12.sp, color = muted)
                 }
-                FilledTonalButton(modifier = Modifier.searchableSetting(SettingsSection.GLOBAL_CONTEXT, L.common.add, keywords = "instructions"), onClick = { editing = GlobalContext.Entry(title = "", text = "") }) {
+                FilledTonalButton(
+                    modifier = Modifier.searchableSetting(SettingsSection.GLOBAL_CONTEXT, L.common.add, keywords = "instructions")
+                        .searchTarget(SettingsSection.GLOBAL_CONTEXT, L.settings.contextVariables.insert)
+                        .searchTarget(SettingsSection.GLOBAL_CONTEXT, L.settings.contextVariables.previewDraft),
+                    onClick = { editing = GlobalContext.Entry(title = "", text = "") }
+                ) {
                     Icon(Icons.Outlined.Add, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(L.common.add)
@@ -215,15 +226,18 @@ private fun EntryEditor(
     onDelete: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    var title by remember { mutableStateOf(entry.title) }
-    var text by remember { mutableStateOf(entry.text) }
+    var title by remember { mutableStateOf(TextFieldValue(entry.title, TextRange(entry.title.length))) }
+    var text by remember { mutableStateOf(TextFieldValue(entry.text, TextRange(entry.text.length))) }
+    val titleFocus = remember { FocusRequester() }
+    val textFocus = remember { FocusRequester() }
+    var editingTitle by remember { mutableStateOf(false) }
     var everyMessage by remember { mutableStateOf(entry.everyMessage) }
     var forJarvis by remember { mutableStateOf(entry.forJarvis) }
     var confirmDelete by remember { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     val closeEditor = ai.antigem.ui.settings.agents.rememberEditorClose(
-        title != entry.title || text != entry.text || everyMessage != entry.everyMessage || forJarvis != entry.forJarvis,
+        title.text != entry.title || text.text != entry.text || everyMessage != entry.everyMessage || forJarvis != entry.forJarvis,
         false, onDismiss
     )
     AlertDialog(
@@ -236,14 +250,29 @@ private fun EntryEditor(
                 OutlinedTextField(
                     value = title, onValueChange = { title = it }, singleLine = true,
                     label = { Text(L.settings.globalContext.title) }, placeholder = { Text(L.settings.globalContext.eGLanguage) },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRequester(titleFocus)
+                        .onFocusChanged { if (it.isFocused) editingTitle = true }
                 )
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = text, onValueChange = { text = it },
                     label = { Text(L.settings.globalContext.whatTheAgentShouldKnowOr) },
                     minLines = 5, maxLines = 12,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRequester(textFocus)
+                        .onFocusChanged { if (it.isFocused) editingTitle = false }
+                )
+                ContextVariableTools(
+                    entry = entry.copy(title = title.text, text = text.text, forJarvis = forJarvis),
+                    field = if (editingTitle) title else text,
+                    onInsert = { updated ->
+                        if (editingTitle) {
+                            title = updated
+                            titleFocus.requestFocus()
+                        } else {
+                            text = updated
+                            textFocus.requestFocus()
+                        }
+                    }
                 )
                 Spacer(Modifier.height(14.dp))
                 Text(L.settings.globalContext.whenToSend, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -268,8 +297,8 @@ private fun EntryEditor(
         },
         confirmButton = {
             Button(
-                enabled = text.isNotBlank(),
-                onClick = { onSave(entry.copy(title = title.trim(), text = text.trim(), everyMessage = everyMessage, forJarvis = forJarvis)) }
+                enabled = text.text.isNotBlank(),
+                onClick = { onSave(entry.copy(title = title.text.trim(), text = text.text.trim(), everyMessage = everyMessage, forJarvis = forJarvis)) }
             ) { Text(L.common.save) }
         },
         dismissButton = {

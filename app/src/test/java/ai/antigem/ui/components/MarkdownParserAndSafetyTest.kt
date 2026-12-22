@@ -364,4 +364,112 @@ class MarkdownParserAndSafetyTest {
         assertTrue(md.contains("# Demo"))
         assertTrue(md.contains("```html_app"))
     }
+
+    @Test
+    fun bareHttpAutolinksStopBeforeCjkFullwidthPunctuationAndMarkdownTokens() {
+        fun bareUrlsIn(input: String): List<Pair<String, String>> {
+            val matcher = INLINE_MARKDOWN_PATTERN.matcher(input)
+            val urls = mutableListOf<Pair<String, String>>()
+            while (matcher.find()) {
+                val full = matcher.group()
+                if (full.startsWith("http://", ignoreCase = true) || full.startsWith("https://", ignoreCase = true)) {
+                    urls.add(splitBareUrlTrailing(full))
+                }
+            }
+            return urls
+        }
+
+        // Exact issue #431 reproduction: bare URL between fullwidth colon and fullwidth paren + italic text
+        val prLine = "- **新 PR**：https://github.com/antigem/antigem_languages/pull/113（*Update Chinese (Simplified) (zh-Hans) for v3.0.0-beta.2*）"
+        val prMatcher = INLINE_MARKDOWN_PATTERN.matcher(prLine)
+        assertTrue(prMatcher.find())
+        assertEquals("**新 PR**", prMatcher.group(21))
+        assertEquals("新 PR", prMatcher.group(22))
+        assertTrue(prMatcher.find())
+        assertEquals("https://github.com/antigem/antigem_languages/pull/113", prMatcher.group())
+        assertTrue(prMatcher.find())
+        assertEquals("*Update Chinese (Simplified) (zh-Hans) for v3.0.0-beta.2*", prMatcher.group(39))
+        assertEquals("Update Chinese (Simplified) (zh-Hans) for v3.0.0-beta.2", prMatcher.group(40))
+        assertFalse(prMatcher.find())
+
+        // CJK text and fullwidth/Unicode punctuation immediately after bare URLs
+        assertEquals(listOf("https://example.com" to ""), bareUrlsIn("https://example.com，详情见下文"))
+        assertEquals(listOf("https://example.com" to ""), bareUrlsIn("https://example.com。"))
+        assertEquals(listOf("https://example.com" to ""), bareUrlsIn("访问https://example.com查看详情"))
+        assertEquals(listOf("https://example.com" to ""), bareUrlsIn("詳細はhttps://example.comを見てください"))
+        assertEquals(listOf("https://example.com" to ""), bareUrlsIn("https://example.com에서 확인"))
+        assertEquals(listOf("https://example.com" to ""), bareUrlsIn("“https://example.com”…"))
+        assertEquals(
+            listOf("https://example.com" to "", "https://example.org" to ""),
+            bareUrlsIn("https://example.com、https://example.org【说明】")
+        )
+
+        // Adjacent Markdown emphasis / strikethrough tokens remain intact
+        val boldAdjacent = INLINE_MARKDOWN_PATTERN.matcher("https://example.com**bold**")
+        assertTrue(boldAdjacent.find())
+        assertEquals("https://example.com", boldAdjacent.group())
+        assertTrue(boldAdjacent.find())
+        assertEquals("**bold**", boldAdjacent.group(21))
+        assertFalse(boldAdjacent.find())
+
+        val italicAdjacent = INLINE_MARKDOWN_PATTERN.matcher("https://example.com*italic*")
+        assertTrue(italicAdjacent.find())
+        assertEquals("https://example.com", italicAdjacent.group())
+        assertTrue(italicAdjacent.find())
+        assertEquals("*italic*", italicAdjacent.group(39))
+        assertFalse(italicAdjacent.find())
+
+        val strikeAdjacent = INLINE_MARKDOWN_PATTERN.matcher("https://example.com/~user~~strike~~")
+        assertTrue(strikeAdjacent.find())
+        assertEquals("https://example.com/~user", strikeAdjacent.group())
+        assertTrue(strikeAdjacent.find())
+        assertEquals("~~strike~~", strikeAdjacent.group(29))
+        assertFalse(strikeAdjacent.find())
+
+        val parenItalic = INLINE_MARKDOWN_PATTERN.matcher("https://example.com(*Update*)")
+        assertTrue(parenItalic.find())
+        assertEquals("https://example.com" to "(", splitBareUrlTrailing(parenItalic.group()))
+        assertTrue(parenItalic.find())
+        assertEquals("*Update*", parenItalic.group(39))
+        assertFalse(parenItalic.find())
+
+        // Wrapped emphasis keeps bold/italic/strike outer token and clean inner URL
+        val boldWrapped = INLINE_MARKDOWN_PATTERN.matcher("**https://example.com**")
+        assertTrue(boldWrapped.find())
+        assertEquals("**https://example.com**", boldWrapped.group(21))
+        assertEquals("https://example.com", boldWrapped.group(22))
+        assertEquals(listOf("https://example.com" to ""), bareUrlsIn(checkNotNull(boldWrapped.group(22))))
+
+        // Unmatched trailing Markdown delimiters are excluded/trimmed
+        assertEquals(listOf("https://example.com" to ""), bareUrlsIn("https://example.com**"))
+        assertEquals(
+            listOf("https://github.com/antigem/antigem_languages/pull/113" to "__"),
+            bareUrlsIn("https://github.com/antigem/antigem_languages/pull/113__")
+        )
+        assertEquals(listOf("https://example.com/a" to "~"), bareUrlsIn("https://example.com/a~"))
+
+        // Balanced ASCII brackets (Wikipedia-style URLs), IPv6, percent-encoded IRIs, and unmatched brackets
+        assertEquals(
+            listOf("https://en.wikipedia.org/wiki/Kotlin_(programming_language)" to ""),
+            bareUrlsIn("https://en.wikipedia.org/wiki/Kotlin_(programming_language)")
+        )
+        assertEquals(
+            listOf("https://en.wikipedia.org/wiki/Kotlin_(programming_language)" to ")."),
+            bareUrlsIn("(https://en.wikipedia.org/wiki/Kotlin_(programming_language)).")
+        )
+        assertEquals(listOf("https://example.com" to "("), bareUrlsIn("https://example.com(说明)"))
+        assertEquals(listOf("https://example.com" to ")("), bareUrlsIn("(https://example.com)(说明)"))
+        assertEquals(listOf("https://example.com" to "]"), bareUrlsIn("[https://example.com]"))
+        assertEquals(listOf("https://example.com" to "}"), bareUrlsIn("{https://example.com}"))
+        assertEquals(listOf("https://example.com/users/{id}" to ""), bareUrlsIn("https://example.com/users/{id}"))
+        assertEquals(
+            listOf("http://[::1]:8080/api?a=1&b=2#sec" to ""),
+            bareUrlsIn("http://[::1]:8080/api?a=1&b=2#sec")
+        )
+        assertEquals(
+            listOf("https://zh.wikipedia.org/wiki/%E4%B8%AD%E6%96%87" to ""),
+            bareUrlsIn("https://zh.wikipedia.org/wiki/%E4%B8%AD%E6%96%87。")
+        )
+        assertEquals("https://" to "...", splitBareUrlTrailing("https://..."))
+    }
 }

@@ -1236,6 +1236,21 @@ class DshChatBackend(
         }
     }
 
+    /** Detached, preview-only read. No shared transcript, selection or loadOlder state. */
+    internal suspend fun previewPage(id: String, cursor: String?, detail: String?): Pair<List<ChatMessage>, String?> {
+        val before = cursor?.toLong() ?: -1L
+        val page = client.transcript(id, tail = 6, beforeSeq = before, maxBytes = PAGE_BYTES,
+            previews = true, memory = true).getOrThrow()
+        val transcript = DshTranscript(id)
+        transcript.loadHistory(page, active = false)
+        if (detail != null) {
+            val seq = checkNotNull(transcript.resultSeqOf(detail))
+            transcript.replaceEvent(client.boundedEvent(id, seq))
+        }
+        val next = page.first_seq.takeIf { page.has_more && it >= 0 && (before < 0 || it < before) }
+        return transcript.toChatMessages(id, emptySet(), null) to next?.toString()
+    }
+
     /** Newest page first. Discard each transcript once memory has extracted its text. */
     internal suspend fun memoryPages(id: String, tailOnly: Boolean, consume: (List<ChatMessage>) -> Boolean) {
         var before = -1L

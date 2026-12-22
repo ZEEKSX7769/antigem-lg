@@ -227,15 +227,19 @@ class AgyHubClient {
         chatService.deleteAgentMessage(cascadeId, messageId)
 
 
-    /** [stepsPage] / [disableRehydration]: only the debug probes of docs/chat_fixes (P1, P2) set them for now. */
+    /** The same subscriber id addresses the read and its subsequent page update. */
     fun streamAgentStateUpdates(
         cascadeId: String,
         hubUrl: String = AuthPreferences.currentHubUrl,
         stepsPage: exa.language_server_pb.Slice? = null,
         disableRehydration: Boolean = false,
-        executorPage: exa.language_server_pb.Slice? = null
+        executorPage: exa.language_server_pb.Slice? = null,
+        subscriberId: String = UUID.randomUUID().toString()
     ): Flow<exa.language_server_pb.StreamAgentStateUpdatesResponse> =
-        chatService.streamAgentStateUpdates(cascadeId, hubUrl, stepsPage, disableRehydration, executorPage)
+        chatService.streamAgentStateUpdates(cascadeId, hubUrl, stepsPage, disableRehydration, executorPage, subscriberId)
+
+    suspend fun updateAgentStatePage(request: exa.language_server_pb.AgentStatePageUpdateRequest) =
+        chatService.updateAgentStatePage(request)
 
 
     suspend fun listBackgroundTasks(id: String) = chatService.listBackgroundTasks(id)

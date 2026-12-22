@@ -62,6 +62,12 @@ internal fun ContextVariablesCard() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        if (config.variables.isNotEmpty()) {
+            SettingsRule()
+            SearchableSetting(SettingsSection.GLOBAL_CONTEXT, L.settings.contextVariables.custom) {
+                SettingsGroupLabel(L.settings.contextVariables.custom)
+            }
+        }
         for (variable in config.variables.values) {
             SettingsRule()
             Row(
@@ -107,12 +113,13 @@ internal fun ContextVariablesCard() {
 }
 
 @Composable
-private fun VariableEditor(
+internal fun VariableEditor(
     initial: PromptVariables.Variable,
     config: PromptVariables.Config,
     onSave: (PromptVariables.Variable) -> Unit,
     onDelete: (() -> Unit)?,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    insertAfterSave: Boolean = false
 ) {
     var name by remember(initial) { mutableStateOf(initial.name) }
     var text by remember(initial) { mutableStateOf(if (initial.script) "" else initial.value) }
@@ -134,6 +141,8 @@ private fun VariableEditor(
         title = { Text(if (onDelete == null) L.settings.contextVariables.add else L.settings.contextVariables.edit) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (insertAfterSave) Text(L.settings.contextVariables.sharedHint,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(32) },
@@ -209,7 +218,7 @@ private fun VariableEditor(
         },
         confirmButton = {
             Button(onClick = { onSave(draft) }, enabled = nameAvailable && value.isNotBlank() && (!script || validPath) && !previewing) {
-                Text(L.common.save)
+                Text(if (insertAfterSave) L.settings.contextVariables.saveInsert else L.common.save)
             }
         },
         dismissButton = {

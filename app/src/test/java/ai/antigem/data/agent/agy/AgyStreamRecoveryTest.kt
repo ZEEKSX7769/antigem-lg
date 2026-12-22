@@ -2,6 +2,10 @@ package ai.antigem.data.agent.agy
 
 import ai.antigem.data.remote.services.AgyRpcError
 import com.squareup.wire.GrpcStatus
+import exa.language_server_pb.ExecutorMetadatasUpdate
+import exa.language_server_pb.Slice
+import exa.language_server_pb.StepsUpdate
+import exa.language_server_pb.TrajectoryUpdate
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
@@ -11,6 +15,39 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AgyStreamRecoveryTest {
+    @Test fun liveSubscriptionFollowsNewStepsWithoutFetchingTheOlderPrefix() {
+        for (count in listOf(0, 120, 160, 161, 500, 50_000)) {
+            val page = AgyHistoryRequest(count, 120, 100)
+            val bounds = page.steps
+            val live = page.livePage("chat", "reader")
+            assertEquals("chat", live.conversation_id)
+            assertEquals("reader", live.subscriber_id)
+            assertEquals(Slice(bounds.start_index, 0), live.step_page_bounds)
+            assertEquals(Slice(84, 0), live.executor_metadatas_page_bounds)
+            assertEquals(Slice(0, 1), live.generator_metadatas_page_bounds)
+            assertEquals(bounds, page.steps)
+            val end = bounds.end_index_exclusive
+            fun clipped(total: Int, slice: Slice?) = page.clipped(TrajectoryUpdate(
+                steps_update = StepsUpdate(total_length = total, page_bounds = slice)))
+            assertFalse(clipped(end, bounds))
+            // The live hub emits an empty delta with the real total at the first excluded step.
+            assertTrue(clipped(end + 1, bounds))
+            assertFalse(clipped(end + 100, live.step_page_bounds))
+            assertTrue(page.clipped(TrajectoryUpdate(executor_metadatas_update =
+                ExecutorMetadatasUpdate(total_length = 117, page_bounds = page.executors))))
+        }
+    }
+
+    @Test fun correctedAndLegacyReadsKeepTheirOwnBounds() {
+        val page = AgyHistoryRequest(0, 120, 0)
+        assertTrue(page.adjust(500, 159, 0, -1))
+        assertTrue(page.omitMetadataBounds())
+        val live = page.livePage("chat", "second")
+        assertEquals(Slice(380, 0), live.step_page_bounds)
+        assertNull(live.executor_metadatas_page_bounds)
+        assertNull(live.generator_metadatas_page_bounds)
+    }
+
     @Test fun resumeAfterSilenceRequestsOneSnapshotEvenIfBothStreamsLookActive() {
         val guard = AgyResumeGuard()
         assertFalse(guard.resumed(1_000))

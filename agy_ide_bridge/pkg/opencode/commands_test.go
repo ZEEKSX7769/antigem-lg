@@ -61,3 +61,34 @@ func TestShellOutlivesToolAndTurn(t *testing.T) {
 		t.Fatal(rows)
 	}
 }
+
+func TestNativeShellLifecycle(t *testing.T) {
+	var m Manager
+	emit := func(event string) {
+		m.attnEvent([]byte(event), map[string]string{}, nil)
+	}
+	emit(`{"type":"session.tool.called","data":{"sessionID":"a","name":"shell","id":"one","input":{"command":"sleep 20"}}}`)
+	emit(`{"type":"session.tool.progress","data":{"sessionID":"a","id":"one","metadata":{"shellID":"sh_1"}}}`)
+	if rows := m.commands.Snapshot("a"); len(rows) != 1 || rows[0].Shell != "sh_1" || rows[0].Task != "" {
+		t.Fatal(rows)
+	}
+	success := `{"type":"session.tool.success","data":{"sessionID":"a","id":"one","metadata":{"shellID":"sh_1","status":"running"}}}`
+	emit(success)
+	emit(`{"type":"session.execution.succeeded","data":{"sessionID":"a"}}`)
+	m.commands.Disconnect(false)
+	m.commands.RestoreShell("a", "sh_1", "sleep 20", 1000)
+	m.commands.RestoreShell("b", "sh_2", "sleep 20", 1000)
+	m.commands.DropUnconfirmed()
+	if rows := m.commands.Snapshot("a"); len(rows) != 1 || rows[0].Uncertain || rows[0].Call != "one" {
+		t.Fatal(rows)
+	}
+	emit(`{"type":"shell.exited","data":{"id":"sh_1","exit":0,"status":"exited"}}`)
+	emit(success)
+	if len(m.commands.Snapshot("a")) != 0 || len(m.commands.Snapshot("b")) != 1 {
+		t.Fatal("late tool result or cross-session exit")
+	}
+	emit(`{"type":"session.inbox.enqueued","data":{"sessionID":"b","item":{"type":"synthetic","payload":{"metadata":{"source":"shell","shellID":"sh_2","state":"completed"}}}}}`)
+	if rows := m.commands.Snapshot("b"); len(rows) != 0 {
+		t.Fatal(rows)
+	}
+}

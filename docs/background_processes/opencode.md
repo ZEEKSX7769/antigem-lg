@@ -4,7 +4,7 @@
 
 [commands.go](../../agy_ide_bridge/pkg/opencode/commands.go) consumes the bridge's global event stream. OpenCode can send the tool name in `session.tool.input.started` and only the parsed arguments in `session.tool.called`. The bridge pairs them by session, assistant message and call ID. Timing begins at the call, pauses for approval and restarts on acceptance. A successful tool carrying a running shell ID transfers the same record to the background. Only a shell result, process reset or other explicit terminal evidence settles it. A gap in the upstream event stream marks existing commands unconfirmed.
 
-`GET /api/opencode/commands?session_id=ID` streams newline-delimited JSON snapshots while observed. A new subscriber gets the current active set without reading any messages. The bridge can miss launches during an upstream outage. History reloads are bounded and cannot guarantee recovery. Stop interrupts the active foreground turn after validating the current call. Detached shells remain read-only.
+`GET /api/opencode/commands?session_id=ID` streams newline-delimited JSON snapshots while observed. A new subscriber gets the current active set without reading any messages. After subscribing to SSE the bridge reads `GET /api/shell` once. Progress links calls to shell IDs. A sessionless `shell.exited` or a synthetic shell result in `session.inbox.enqueued` settles the matching command. An unknown shell recovered from the list is shown as background because the list omits its mode. Stop checks ownership with `GET /api/shell/{id}` before `DELETE`. Older foreground calls without a shell ID retain Stop turn.
 
 ## Original protocol study
 

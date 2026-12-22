@@ -34,8 +34,8 @@ object ChatTurns {
             val chat = c.db.chat(chatId) ?: return
             val r = runCatching { chatTurn(m, chat, letters) }
                 .onFailure { Log.w(TAG, "turn of ${m.name} in ${chat.title}: ${it.message}") }
-            val (text, digest, error) = r.getOrNull() ?: Triple(null, null, r.exceptionOrNull()?.message ?: "failed")
-            ChatEngine.onMemberSpoke(chat.id, m, text, digest, letters, error)
+            val (text, digest, error) = r.getOrNull() ?: Answer(error = r.exceptionOrNull()?.message ?: "failed")
+            ChatEngine.onMemberSpoke(chat.id, m, text, digest, letters, error, r.getOrNull()?.work)
             return
         }
         // an answer for a place that is not a chat transcript: the member's DM (it continues there)
@@ -44,17 +44,18 @@ object ChatTurns {
         if (row.chatId != null) {
             c.db.chat(row.chatId)?.let { chat ->
                 val r = runCatching { chatTurn(m, chat, letters) }.getOrNull()
-                ChatEngine.onMemberSpoke(chat.id, m, r?.first, r?.second, emptyList(), if (r == null) "failed" else r.third)
+                ChatEngine.onMemberSpoke(chat.id, m, r?.text, r?.digest, emptyList(), if (r == null) "failed" else r.error, r?.work)
             }
             return
         }
         TeamTurns.answerInDm(m, row, letters.joinToString("\n") { it.text })
     }
 
-    /** (final words, digest, error). */
-    private suspend fun chatTurn(m: Member, chat: TeamChat, letters: List<Letter>): Triple<String?, String?, String?> {
+    private data class Answer(val text: String? = null, val digest: String? = null, val error: String? = null, val work: TurnWork? = null)
+
+    private suspend fun chatTurn(m: Member, chat: TeamChat, letters: List<Letter>): Answer {
         val h = TeamTurns.healthy(m)
-        if (!h.ok) return Triple(null, null, "can't work: ${h.reason}")
+        if (!h.ok) return Answer(error = "can't work: ${h.reason}")
         val place = if (chat.kind == ChatKind.SIDE) Place.SIDE else Place.CHAT
         val activeSessions = c.db.sessions(m.id).filter { it.chatId == chat.id && !it.archived }
         activeSessions.filter { it.agent != m.agentKind }.forEach { stale ->
@@ -123,8 +124,10 @@ object ChatTurns {
         c.turnState[sessionId] = 0L
         c.setWorking(m.id, "in ${chat.title}")
         val out = try {
+            MemberWork.start(r0)
             TurnRunner.run(session, prompt)
         } finally {
+            MemberWork.finish(chat.id, sessionId)
             c.turnState[sessionId] = System.currentTimeMillis()
             c.setWorking(m.id, null)
         }
@@ -140,8 +143,10 @@ object ChatTurns {
         c.db.putSession(r0.copy(nativeChatId = finalNativeId, setupHash = setup.key, lastTurnAt = out.endedAt, lastLineSeq = lastSeen, lastLifeSeq = c.db.lastLifeSeq(m.id),
             contextTokens = if (msgs.isNotEmpty()) FreshChats.estimateTokens(msgs, setup.persona.length) else r0.contextTokens))
         if (finalNativeId != r0.nativeChatId) c.refreshHidden()
-        return if (out.status == "done" && text.isNotBlank()) Triple(text, digestOf(msgs), null)
-        else Triple(null, null, out.error ?: "no answer (${out.status})")
+        val replies = MemberWork.replies(msgs)
+        return if (out.status == "done" && text.isNotBlank())
+            Answer(text, digestOf(replies), work = TurnWork(sessionId, out.endedAt - out.startedAt, replies))
+        else Answer(error = out.error ?: "no answer (${out.status})")
     }
 
     private fun header(m: Member, chat: TeamChat): String {
@@ -172,7 +177,7 @@ object ChatTurns {
 
     /** "What Raj did: ran 3 commands (1 failed), edited 2 files" from the turn's tool calls (code, not the model). */
     private fun digestOf(msgs: List<ai.antigem.domain.model.ChatMessage>): String? {
-        val calls = msgs.lastOrNull { it.role == ai.antigem.domain.model.MessageRole.ASSISTANT }?.toolCalls.orEmpty()
+        val calls = msgs.flatMap { it.toolCalls }
         if (calls.isEmpty()) return null
         val cmds = calls.filter { it.toolType == ToolType.BASH }
         val failed = cmds.count { it.status == "FAILED" || (it.exitCode ?: 0) != 0 }

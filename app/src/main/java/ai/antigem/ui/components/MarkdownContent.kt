@@ -2576,22 +2576,9 @@ private fun buildRichAnnotatedString(
             val fileName = java.io.File(cleanPath).name.ifBlank { cleanPath }
             builder.appendFileLink(fullMatch, fileName, fileLinkHandler, ink)
         } else if (fullMatch.startsWith("http://", ignoreCase = true) || fullMatch.startsWith("https://", ignoreCase = true)) {
-            // Bare http(s) URL: trim trailing sentence punctuation and unmatched closing brackets without regex backtracking
-            var trimEnd = fullMatch.length
-            while (trimEnd > 0) {
-                val c = fullMatch[trimEnd - 1]
-                val drop = when (c) {
-                    '.', ',', ';', ':', '!', '?' -> true
-                    ')' -> fullMatch.substring(0, trimEnd).count { it == ')' } > fullMatch.substring(0, trimEnd).count { it == '(' }
-                    ']' -> fullMatch.substring(0, trimEnd).count { it == ']' } > fullMatch.substring(0, trimEnd).count { it == '[' }
-                    '}' -> fullMatch.substring(0, trimEnd).count { it == '}' } > fullMatch.substring(0, trimEnd).count { it == '{' }
-                    else -> false
-                }
-                if (drop) trimEnd-- else break
-            }
-            val cleanUrl = fullMatch.substring(0, trimEnd)
-            val tail = fullMatch.substring(trimEnd)
-            if (cleanUrl.substringAfter("://").isNotEmpty()) {
+            // Bare http(s) URL: trim trailing sentence punctuation and unmatched brackets without regex backtracking
+            val (cleanUrl, tail) = splitBareUrlTrailing(fullMatch)
+            if (cleanUrl.substringAfter("://", "").isNotEmpty()) {
                 builder.pushLink(LinkAnnotation.Url(url = cleanUrl))
                 builder.pushStyle(
                     SpanStyle(
@@ -2657,6 +2644,13 @@ private fun buildRichAnnotatedString(
             // Native JLatexMath Inline Math
             val mathContent = if (fullMatch.startsWith("$")) fullMatch.removePrefix("$").removeSuffix("$").removePrefix("$").removeSuffix("$").trim()
             else fullMatch.removePrefix("\\(").removeSuffix("\\)").trim()
+
+            // Compose requires non-empty alternate text for inline content.
+            if (mathContent.isBlank()) {
+                builder.append(fullMatch)
+                lastEnd = end
+                continue
+            }
 
             val mathId = "inline_math_${inlineContentMap.size}"
             val textSizePx = if (density != null) with(density) { 14.5.sp.toPx() } else 38f

@@ -46,8 +46,11 @@ Markdown go through one helper (temp file + rename) and are journaled in `growth
 | `allow` | memberId, key (command prefix / tool), createdAt |
 
 `TeamsDb` tracks the SQLite schema through `SQLiteOpenHelper`, independently of `company.json`.
-Version 8 adds `lines.workSession`, `lines.workMs` (default 0) and the `chat_sessions` index on
-`sessions(chatId, archived, createdAt DESC, id)`. Some builds already created version 8 databases.
+Version 8 links each new member reply to its session and duration through `lines.workSession` and
+`lines.workMs` (default 0). The `chat_sessions` index on `sessions(chatId, archived, createdAt DESC, id)`
+supports paginated session history.
+
+Redacted step previews are stored separately in the app’s no-backup directory in `team-work.db`, keyed by chat, session, line and step position. The group transcript, member prompts and history tools omit these details. Deleting the chat clears its previews.
 
 ## Member tools on `team_mcp`
 

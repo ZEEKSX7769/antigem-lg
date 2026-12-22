@@ -99,6 +99,7 @@ internal fun rememberSettingsIndex(
                 val data = SettingsSearchData.dynamic(servers, input.languages, input.packs)
                 SettingsSearchData.build({ section ->
                     access.allows(section) && when (section) {
+                        SettingsSection.AGY_PROVIDER -> false // Hidden in AgentDirectory, including all search rows.
                         SettingsSection.APP_RESET -> input.termux
                         SettingsSection.BACKUPS -> input.termux || input.chroot
                         else -> true

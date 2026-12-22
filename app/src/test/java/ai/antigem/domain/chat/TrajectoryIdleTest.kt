@@ -22,6 +22,55 @@ class TrajectoryIdleTest {
             StepsUpdate(indices = steps.indices.map { start + it }, steps = steps.toList(), total_length = start + steps.size))
     )
 
+    @Test fun clippedStepCountCannotMasqueradeAsDeliveredContent() {
+        val engine = TrajectoryEngine()
+        engine.ingestAgentStateUpdate(frame(false, 499, prompt), initialPage = true)
+        val clipped = StepsUpdate(total_length = 501, page_bounds = Slice(380, 500))
+        engine.ingestAgentStateUpdate(frame(true, 0).copy(main_trajectory_update = TrajectoryUpdate(steps_update = clipped)))
+        assertEquals(501, engine.totalStepsLength)
+        assertEquals(500, engine.receivedStepsLength)
+        engine.ingestAgentStateUpdate(frame(true, 500, reply("complete", 4, 1)))
+        assertEquals(501, engine.receivedStepsLength)
+        assertEquals("complete", engine.toChatMessages().last().content)
+        engine.ingestAgentStateUpdate(frame(true, 0, prompt), initialPage = true)
+        assertEquals(1, engine.receivedStepsLength)
+        engine.reset("other", force = true)
+        assertEquals(0, engine.receivedStepsLength)
+    }
+
+    @Test fun sparseReplayOfFirstPromptPreservesLatestReplyAndItsIdentity() {
+        val engine = TrajectoryEngine()
+        val answer = "Result\n\n| Test | Status |\n| --- | --- |\n| A | OK |\n\nDone"
+        val full = frame(true, 0, prompt, reply("first", 1, 1), prompt, reply(answer, 3, 2))
+        engine.ingestAgentStateUpdate(full, initialPage = true)
+        val ids = engine.toChatMessages().map { it.id }
+        val sparse = full.copy(main_trajectory_update = TrajectoryUpdate(steps_update =
+            StepsUpdate(indices = listOf(0, 2), steps = listOf(prompt, prompt), total_length = 4)))
+        repeat(3) {
+            engine.ingestAgentStateUpdate(sparse)
+            assertEquals(ids, engine.toChatMessages().map { it.id })
+            assertEquals(answer, engine.toChatMessages().last().content)
+            engine.ingestAgentStateUpdate(full)
+        }
+        // A genuine full replay after a rewind can still shorten the chat.
+        engine.ingestAgentStateUpdate(frame(true, 0, prompt, reply("replacement", 2, 3)))
+        assertEquals(2, engine.toChatMessages().size)
+        assertEquals("replacement", engine.toChatMessages().last().content)
+    }
+
+    @Test fun promptReplayDuringStreamingDoesNotFinalizeOrSplitTheActiveReply() {
+        val engine = TrajectoryEngine()
+        engine.ingestAgentStateUpdate(frame(false, 0, prompt, reply("first", 1, 1), prompt, reply("live", 2, 2)))
+        val before = engine.toChatMessages()
+        engine.ingestAgentStateUpdate(frame(false, 0).copy(main_trajectory_update = TrajectoryUpdate(steps_update =
+            StepsUpdate(indices = listOf(0), steps = listOf(prompt), total_length = 4))))
+        assertTrue(engine.toChatMessages().last().isStreaming)
+        engine.ingestAgentStateUpdate(frame(true, 4, reply("end", 3, 3)))
+        val after = engine.toChatMessages()
+        assertEquals(before.map { it.id }, after.map { it.id })
+        assertEquals("live\n\nend", after.last().content)
+    }
+
     @Test fun idleThenResumeAndReplay() {
         val engine = TrajectoryEngine(toolPreviews = true)
         engine.ingestAgentStateUpdate(frame(false, 0, prompt, reply("first", 3, 1)))

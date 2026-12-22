@@ -50,6 +50,25 @@ private fun PetStage(s: PetSettings, kind: PetKind, name: String, info: PackInfo
     val active = LocalSettingsReady.current
     val inset = LocalSearchInset.current
     var stageHeight by remember { mutableIntStateOf(0) }
+    // A lower action can be tapped while the sample is offscreen and waiting for placement.
+    LaunchedEffect(attempt) {
+        if (attempt > 0) {
+            stage.bringIntoView(androidx.compose.ui.geometry.Rect(0f, -inset(), 1f, stageHeight.toFloat()))
+        }
+    }
+
+    @Composable
+    fun Action(label: String, startsThinking: Boolean = false, play: PetPreviewController.() -> Unit) {
+        AssistChip(
+            onClick = {
+                thinking = startsThinking
+                demo = play
+                attempt++
+            },
+            label = { Text(label) }
+        )
+    }
+
     SettingsCardRow {
         SettingsGroupLabel(name)
         Box(Modifier.fillMaxWidth().height(172.dp).clip(RoundedCornerShape(SettingsCorner))
@@ -62,44 +81,46 @@ private fun PetStage(s: PetSettings, kind: PetKind, name: String, info: PackInfo
                 packLook = info?.let { s.packLook(it.id) } ?: PackLook(), workAnim = s.workAnim,
                 haptics = false, interactive = false, live = visible && active, attempt = attempt) { controller ->
                 demo?.let { play ->
-                    stage.bringIntoView(androidx.compose.ui.geometry.Rect(0f, -inset(), 1f, stageHeight.toFloat()))
                     play(controller)
                     demo = null
                 }
             }
         }
-        val actions = buildList<Pair<String, PetPreviewController.() -> Unit>> {
-            fun action(label: String, run: PetPreviewController.() -> Unit) { add(label to run) }
-            action(L.pets.settings.tryHi) { wave() }
-            action(L.common.name) { sayName() }
-            if (info == null) {
-                action(L.pets.settings.tryTap) { tap() }
-                action(kind.specialLabel(look)) { special() }
-                action(L.pets.settings.trySpin) { spin() }
-            } else {
-                action(L.pets.packs.tapLeft) { tapSide(-1) }
-                action(L.pets.packs.tapRight) { tapSide(1) }
-                action(L.pets.packs.tickle) { spin() }
-                action(info.specialName.ifEmpty { L.pets.packs.special }) { special() }
-            }
-            action(L.pets.common.treat) { treat() }
-            action(if (thinking) L.pets.settings.tryStopThinking else L.pets.settings.tryThink) {
-                if (thinking) toggleThinking() else celebrate()
-            }
-            action(L.common.done) { celebrate() }
-            action(L.components.floatingMascot.dance) { dance() }
-            action(L.components.floatingMascot.nap) { nap() }
-            action(L.pets.settings.tryDizzy) { dizzy() }
-            action(L.pets.settings.tryAngry) { angry() }
-            if (info != null) PackStates.ALL.forEach { state -> action(stateName(state)) { play(state, 6000L) } }
-        }
-        var last by remember { mutableIntStateOf(-1) }
         SearchableSetting(SettingsSection.PET_EDIT, L.settings.alpha.tryAction, keywords = "pet speech mood tap work") {
-            SettingsChoice(L.settings.alpha.tryAction, last, actions.mapIndexed { i, pair -> i to pair.first }, L.pets.settings.tryIt) { i ->
-                last = i
-                thinking = actions[i].first == L.pets.settings.tryThink
-                demo = actions[i].second
-                attempt++
+            PetActionGroup(L.settings.alpha.tryAction) {
+                Action(L.pets.settings.tryHi) { wave() }
+                Action(L.common.name) { sayName() }
+                if (info == null) {
+                    Action(L.pets.settings.tryTap) { tap() }
+                    Action(kind.specialLabel(look)) { special() }
+                    Action(L.pets.settings.trySpin) { spin() }
+                } else {
+                    Action(L.pets.packs.tapLeft) { tapSide(-1) }
+                    Action(L.pets.packs.tapRight) { tapSide(1) }
+                    Action(L.pets.packs.tickle) { spin() }
+                    Action(info.specialName.ifEmpty { L.pets.packs.special }) { special() }
+                }
+                Action(L.pets.common.treat) { treat() }
+                if (thinking) {
+                    Action(L.pets.settings.tryStopThinking) { celebrate() }
+                } else {
+                    Action(L.pets.settings.tryThink, startsThinking = true) { toggleThinking() }
+                }
+                Action(L.common.done) { celebrate() }
+                Action(L.components.floatingMascot.dance) { dance() }
+                Action(L.components.floatingMascot.nap) { nap() }
+                Action(L.pets.settings.tryDizzy) { dizzy() }
+                Action(L.pets.settings.tryAngry) { angry() }
+            }
+        }
+        if (info != null) {
+            SettingsRule()
+            SearchableSetting(SettingsSection.PET_EDIT, L.pets.packs.tryStates, keywords = "pet pack animation preview") {
+                PetActionGroup(L.pets.packs.tryStates) {
+                    PackStates.ALL.forEach { state ->
+                        Action(stateName(state)) { play(state, 6000L) }
+                    }
+                }
             }
         }
         SettingsRule()
@@ -111,6 +132,19 @@ private fun PetStage(s: PetSettings, kind: PetKind, name: String, info: PackInfo
             }
         } else TextButton(use, Modifier.fillMaxWidth()) { Text(L.pets.settings.useName(name)) }
 
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PetActionGroup(title: String, actions: @Composable FlowRowScope.() -> Unit) {
+    Column {
+        SettingsGroupLabel(title)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            content = actions
+        )
     }
 }
 

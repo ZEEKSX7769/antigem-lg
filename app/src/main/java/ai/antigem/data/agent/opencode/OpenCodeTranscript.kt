@@ -434,6 +434,12 @@ class OpenCodeTranscript(var sessionId: String = "") {
             "session.inbox.enqueued" -> {
                 val id = d.str("inboxID") ?: return false
                 val item = d.o("item")
+                if (item.str("type") == "synthetic") {
+                    val payload = item.o("payload") ?: return false
+                    if (payload.o("metadata").str("source") != "shell") return false
+                    messages[id] = syntheticNotice(id, System.currentTimeMillis(), payload)
+                    return true
+                }
                 if (item.str("type") != "user") return false
                 val existing = messages[id]
                 if (existing != null) {
@@ -643,7 +649,10 @@ class OpenCodeTranscript(var sessionId: String = "") {
     private fun syntheticNotice(id: String, created: Long, m: JsonObject): Msg {
         val md = m.o("metadata")
         val description = m.str("description")?.takeIf { it.isNotBlank() }
-        val body = m.str("text").orEmpty().replace(BACKGROUND_RESULT_TAG, "").trim()
+        val text = m.str("text").orEmpty()
+        val body = if (md.str("source") == "shell" && text.startsWith("<shell ") && text.endsWith("</shell>")) {
+            text.substringAfter('\n').removeSuffix("</shell>").trim()
+        } else text.replace(BACKGROUND_RESULT_TAG, "").trim()
         val state = md.str("state")
         val signal = md.str("signal")
         val exit = md.long("exit")?.toInt()

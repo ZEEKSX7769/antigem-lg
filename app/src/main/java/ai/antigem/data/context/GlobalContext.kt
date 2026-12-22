@@ -202,6 +202,21 @@ object GlobalContext {
 
     private fun everyBody(own: String) = "[The user's standing instructions, sent with every message]\n" + own
 
+    /** Draft previews share the outgoing format and limits, but never pass scripts to the resolver. */
+    internal suspend fun previewEntry(
+        entry: Entry,
+        config: PromptVariables.Config,
+        scriptOutputs: Map<String, String>
+    ): PromptVariables.Expansion {
+        val safe = buildMap {
+            for ((name, variable) in config.variables) {
+                if (!variable.script) put(name, variable)
+                else scriptOutputs[name]?.let { put(name, PromptVariables.Variable(name, it)) }
+            }
+        }
+        return PromptVariables.expand(listOf(entriesBlock(listOf(entry))), config.copy(variables = safe))
+    }
+
     /** Settings previews the template. Scripts only run on send or through the explicit script preview. */
     fun firstMessageBody(): String? =
         firstBody(firstAppBody(), entriesBlock(active().filterNot { it.everyMessage })).ifEmpty { null }

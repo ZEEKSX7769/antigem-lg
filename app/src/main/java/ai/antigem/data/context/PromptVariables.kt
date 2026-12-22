@@ -34,7 +34,18 @@ internal object PromptVariables {
     private val namePattern = Regex("[a-z][a-z0-9_]{0,31}")
     private val token = Pattern.compile("""\{\{([a-z][a-z0-9_]{0,31})\}\}""")
     private val scriptSlots = Semaphore(2)
-    val builtInNames = listOf("sent_date", "sent_time", "timezone", "lang")
+    private val builtIns = mapOf<String, (ZonedDateTime) -> String>(
+        "sent_date" to { it.format(DateTimeFormatter.ISO_LOCAL_DATE) },
+        "sent_time" to { it.format(DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT)) },
+        "timezone" to { it.zone.id },
+        "lang" to { Locale.getDefault().toLanguageTag() }
+    )
+    val builtInNames = builtIns.keys.toList()
+
+    fun builtInExamples(): Map<String, String> {
+        val now = ZonedDateTime.now()
+        return builtIns.mapValues { (_, resolve) -> resolve(now) }
+    }
 
     data class Variable(val name: String, val value: String, val script: Boolean = false)
     data class Config(val enabled: Boolean = false, val variables: Map<String, Variable> = emptyMap()) {
@@ -129,17 +140,15 @@ internal object PromptVariables {
                 }
                 replacements++
                 if (name !in resolved) {
-                    resolved[name] = when (name) {
-                        "sent_date" -> now.format(DateTimeFormatter.ISO_LOCAL_DATE)
-                        "sent_time" -> now.format(DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT))
-                        "timezone" -> now.zone.id
-                        "lang" -> Locale.getDefault().toLanguageTag()
-                        else -> if (source?.script == true) {
+                    resolved[name] = when {
+                        name in builtIns -> builtIns.getValue(name)(now)
+                        source?.script == true -> {
                             val left = deadline - android.os.SystemClock.elapsedRealtime()
                             if (scripts++ < MAX_SCRIPTS_PER_SEND && left > 0 && state.value.enabled) {
                                 withTimeoutOrNull(left) { runScript(source.value) }
                             } else null
-                        } else source?.value
+                        }
+                        else -> source?.value
                     }
                 }
                 val value = resolved[name]?.replace("</antigem-expansion>", "</antigem-expansion\u2060>")

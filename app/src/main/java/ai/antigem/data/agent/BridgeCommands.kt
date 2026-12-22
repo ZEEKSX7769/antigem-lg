@@ -40,7 +40,7 @@ internal fun AgentChatBackend.bridgeCommands(
         if (id.isNullOrBlank()) flowOf(emptyList<RunningCommand>())
         else combine(watch(id).onStart { emit(emptyList()) }, queueTurn) { rows, turn ->
             rows.map { row ->
-                if (row.isBackground || row.state != CommandState.RUNNING || turn == null || turn.chat != id) row
+                if (row.killScope == RunningCommandKillScope.COMMAND || row.isBackground || row.state != CommandState.RUNNING || turn == null || turn.chat != id) row
                 else row.copy(turnId = turn.id, killScope = RunningCommandKillScope.TURN)
             }
         }
@@ -64,17 +64,7 @@ internal fun watchBridgeCommands(
                 while (isActive) {
                     val line = source.readUtf8Line() ?: throw IOException("Command stream ended")
                     if (line.isBlank()) continue
-                    val rows = Json.parseToJsonElement(line).jsonArray.mapNotNull { item ->
-                        val data = item.obj()
-                        val tool = data.str("call") ?: return@mapNotNull null
-                        val task = data.str("task")
-                        RunningCommand(
-                            agent, chat, task ?: tool, data.str("label") ?: tool,
-                            data.long("started") ?: return@mapNotNull null, task != null, toolCallId = tool,
-                            state = if (data.bool("uncertain") == true) CommandState.UNCONFIRMED else CommandState.RUNNING,
-                            startTimeEstimated = true
-                        )
-                    }
+                    val rows = decodeBridgeCommands(line, agent, chat)
                     trySend(rows)
                 }
             }
@@ -89,3 +79,21 @@ internal fun watchBridgeCommands(
     delay(1_000L shl attempt.coerceAtMost(4).toInt())
     true
 }
+
+private val openCodeShellId = Regex("sh_[A-Za-z0-9]+")
+
+internal fun decodeBridgeCommands(line: String, agent: AgentKind, chat: String) =
+    Json.parseToJsonElement(line).jsonArray.mapNotNull { item ->
+        val data = item.obj()
+        val tool = data.str("call") ?: return@mapNotNull null
+        val task = data.str("task")
+        val shell = data.str("shell")?.takeIf { agent == AgentKind.OPENCODE && it.matches(openCodeShellId) }
+        RunningCommand(
+            agent, chat, shell ?: task ?: tool, data.str("label") ?: tool,
+            data.long("started") ?: return@mapNotNull null, task != null,
+            killScope = if (shell != null) RunningCommandKillScope.COMMAND else RunningCommandKillScope.NONE,
+            toolCallId = tool,
+            state = if (data.bool("uncertain") == true) CommandState.UNCONFIRMED else CommandState.RUNNING,
+            startTimeEstimated = true
+        )
+    }

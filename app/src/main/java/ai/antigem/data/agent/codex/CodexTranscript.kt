@@ -934,3 +934,46 @@ class CodexTranscript(
 
 /** Key of an image part of a user message whose data URL was kept as a file (its `file://` uri). */
 private const val STORED_IMAGE_KEY = "antigemStoredFile"
+
+/**
+ * Unified exec can send item/completed long after idle, even after turn/interrupt.
+ * thread/read omits these items until exit. Keep only live metadata across page
+ * reloads and chat switches, and discard it if the bridge loses replay coverage.
+ */
+internal class CodexProcesses {
+    private val live = mutableMapOf<Pair<String, String>, RunningCommand>()
+
+    fun clear() = live.clear()
+
+    fun accept(chat: String, method: String, params: JsonObject) {
+        when (method) {
+            "item/started", "item/completed" -> {
+                val item = params.o("item") ?: return
+                if (item.str("type") != "commandExecution") return
+                val id = item.str("id") ?: return
+                val key = chat to id
+                if (method == "item/completed") {
+                    live.remove(key)
+                    return
+                }
+                if (item.str("source") != "unifiedExecStartup" || item.str("processId").isNullOrBlank() ||
+                    item.str("status") != "inProgress" || key in live) return
+                val start = item.long("startedAtMs")?.takeIf { it > 0 }
+                live[key] = RunningCommand(
+                    AgentKind.CODEX, chat, id, CodexTranscript.unwrapShell(item.str("command").orEmpty()).take(4096),
+                    start ?: System.currentTimeMillis(), false, turnId = params.str("turnId") ?: return,
+                    toolCallId = id, startTimeEstimated = start == null
+                )
+            }
+            "turn/completed" -> {
+                val turn = params.o("turn").str("id") ?: return
+                for (entry in live.entries) {
+                    val row = entry.value
+                    if (row.conversationId == chat && row.turnId == turn) entry.setValue(row.copy(isBackground = true))
+                }
+            }
+        }
+    }
+
+    fun background(chat: String) = live.values.filter { it.conversationId == chat && it.isBackground }
+}

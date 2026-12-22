@@ -4,7 +4,7 @@ package exa.language_server_pb;
 
 // Filtered subset for Android app compilation
 
-// Service: LanguageServerService (84 Methods)
+// Service: LanguageServerService (85 Methods)
 service LanguageServerService {
   rpc Heartbeat (HeartbeatRequest) returns (HeartbeatResponse);
   rpc GetRemoteControlInfo (GetRemoteControlInfoRequest) returns (GetRemoteControlInfoResponse);
@@ -43,6 +43,7 @@ service LanguageServerService {
   rpc InitializeCascadePanelState (InitializeCascadePanelStateRequest) returns (InitializeCascadePanelStateResponse);
   rpc StreamCascadeReactiveUpdates (StreamReactiveUpdatesRequest) returns (stream StreamReactiveUpdatesResponse);
   rpc StreamAgentStateUpdates (StreamAgentStateUpdatesRequest) returns (stream StreamAgentStateUpdatesResponse);
+  rpc RequestAgentStatePageUpdate (AgentStatePageUpdateRequest) returns (AgentStatePageUpdateResponse);
   rpc RefreshMcpServers (RefreshMcpServersRequest) returns (RefreshMcpServersResponse);
   rpc ToggleMcpServer (ToggleMcpServerRequest) returns (ToggleMcpServerResponse);
   rpc GetMcpServerStates (GetMcpServerStatesRequest) returns (GetMcpServerStatesResponse);
@@ -4266,6 +4267,17 @@ message AgentScriptPythonSpec {
   string requirements_txt_path_uri = 2;
   string relative_path_to_main_py = 3;
   string relative_path_to_requirements_txt = 4;
+}
+
+message AgentStatePageUpdateRequest {
+  string conversation_id = 1;
+  string subscriber_id = 2;
+  Slice step_page_bounds = 3;
+  Slice generator_metadatas_page_bounds = 4;
+  Slice executor_metadatas_page_bounds = 5;
+}
+
+message AgentStatePageUpdateResponse {
 }
 
 message AgentStateUpdate {

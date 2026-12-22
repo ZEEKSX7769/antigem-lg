@@ -11,6 +11,7 @@ import ai.antigem.ui.components.MessageInk
 import ai.antigem.ui.components.SafeLinkPolicy
 import ai.antigem.ui.components.messageInk
 import ai.antigem.ui.components.parseHexOrRgbColor
+import ai.antigem.ui.components.splitBareUrlTrailing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -387,18 +388,22 @@ private fun appendInlineSegment(
             // Bare http(s) URL (non-capturing branch)
             else -> {
                 val rawMatch = matcher.group(0).orEmpty()
-                val (cleanUrl, trailing) = splitTrailingUrlPunctuation(rawMatch)
-                appendSafeLink(
-                    builder = builder,
-                    rawTitle = cleanUrl,
-                    rawUrl = cleanUrl,
-                    linkStyles = linkStyles,
-                    fileLinkHandler = fileLinkHandler,
-                    externalOpener = externalOpener,
-                    onBlockedLink = onBlockedLink,
-                    fallbackRaw = cleanUrl,
-                )
-                if (trailing.isNotEmpty()) builder.append(trailing)
+                val (cleanUrl, trailing) = splitBareUrlTrailing(rawMatch)
+                if (cleanUrl.substringAfter("://", "").isNotEmpty()) {
+                    appendSafeLink(
+                        builder = builder,
+                        rawTitle = cleanUrl,
+                        rawUrl = cleanUrl,
+                        linkStyles = linkStyles,
+                        fileLinkHandler = fileLinkHandler,
+                        externalOpener = externalOpener,
+                        onBlockedLink = onBlockedLink,
+                        fallbackRaw = cleanUrl,
+                    )
+                    if (trailing.isNotEmpty()) builder.append(trailing)
+                } else {
+                    builder.append(rawMatch)
+                }
             }
         }
         lastEnd = matcher.end()
@@ -469,20 +474,4 @@ private fun appendSafeLink(
             builder.append(SafeLinkPolicy.sanitizeDisplayLabel(fallbackRaw))
         }
     }
-}
-
-private fun splitTrailingUrlPunctuation(raw: String): Pair<String, String> {
-    var end = raw.length
-    while (end > 0) {
-        val c = raw[end - 1]
-        val trim = when (c) {
-            '.', ',', ';', ':', '!', '?' -> true
-            ')' -> raw.substring(0, end).count { it == ')' } > raw.substring(0, end).count { it == '(' }
-            ']' -> raw.substring(0, end).count { it == ']' } > raw.substring(0, end).count { it == '[' }
-            else -> false
-        }
-        if (!trim) break
-        end--
-    }
-    return raw.substring(0, end) to raw.substring(end)
 }

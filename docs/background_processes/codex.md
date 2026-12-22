@@ -2,9 +2,9 @@
 
 ## Implemented backend
 
-[CodexTranscript](../../app/src/main/java/ai/antigem/data/agent/codex/CodexTranscript.kt) indexes active command items by turn and item ID, preserving the first observed start time across history merges. Only in-progress items with an in-progress parent qualify. Pending approvals are hidden. A completed item, finished turn, idle notification or server exit clears the corresponding state.
+[CodexTranscript](../../app/src/main/java/ai/antigem/data/agent/codex/CodexTranscript.kt) indexes active command items by turn and item ID, preserving the first observed start time across history merges. Only in-progress items with an in-progress parent qualify. Pending approvals are hidden. An idle notification clears foreground state. Separately, `CodexProcesses` tracks live unified exec starts with process IDs. On turn completion it displays remaining entries as background until item completion. Server exit or a gap beyond replay coverage clears this inventory.
 
-The backend rechecks the selected thread, original turn and live item before sending `turn/interrupt` with that exact turn ID. It never resolves an old command to the newest turn. Detached commands remain unsupported. A live item that the server has not saved cannot always be recovered after a lost event stream.
+The backend rechecks the selected thread, original turn and live item before sending `turn/interrupt` with that exact turn ID. It never resolves an old command to the newest turn. Detached commands are read-only. A live item that the server has not saved cannot always be recovered after a lost event stream.
 
 ## Original protocol study
 

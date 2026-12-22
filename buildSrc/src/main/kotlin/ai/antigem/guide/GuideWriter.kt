@@ -91,6 +91,7 @@ object GuideWriter {
             appendLine("English labels follow Settings search. Some controls depend on the device, provider, enabled agents or connection.")
             appendLine("Choose a language or pet before opening its editor. With Ubuntu chroot active, X11 Desktop is directly under Linux integrations.")
             for ((key, info) in entries.entries.sortedBy { it.value.first }) {
+                if (key.first == "AGY_PROVIDER") continue // Temporarily hidden from Settings and search.
                 appendLine()
                 appendLine("## ${info.first}")
                 if (info.second.isNotEmpty()) appendLine(info.second)

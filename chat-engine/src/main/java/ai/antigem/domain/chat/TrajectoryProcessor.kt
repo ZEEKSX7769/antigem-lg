@@ -201,6 +201,9 @@ abstract class TrajectoryProcessor(
     /** The trajectory's step count as the daemon last reported it. */
     @Volatile var totalStepsLength: Int = 0
         private set
+    /** Exclusive end of the steps actually delivered, independent of a page's advertised total. */
+    @Volatile var receivedStepsLength: Int = 0
+        private set
 
     /** The hub's latest context window reading for the chat (`/context`); null until it sent one. */
     var contextUsage: exa.language_server_pb.ContextWindowUsage? = null
@@ -395,6 +398,7 @@ abstract class TrajectoryProcessor(
         isWaitingInteraction = false
         fullyIdle = true
         totalStepsLength = 0
+        receivedStepsLength = 0
         pendingAgentMessages = emptyList()
         seenClientTags.clear()
         contextUsage = null
@@ -512,7 +516,11 @@ abstract class TrajectoryProcessor(
         val effectiveSteps = stepsUpdate?.steps ?: emptyList()
         val effectiveIndices = stepsUpdate?.indices?.takeIf { it.isNotEmpty() } ?: effectiveSteps.indices.toList()
         val totalLength = stepsUpdate?.total_length ?: effectiveSteps.size
-        if (stepsUpdate != null) totalStepsLength = totalLength
+        if (stepsUpdate != null) {
+            totalStepsLength = totalLength
+            val end = if (effectiveSteps.isEmpty()) 0 else (effectiveIndices.maxOrNull() ?: -1) + 1
+            receivedStepsLength = if (initialPage) end else maxOf(end, minOf(receivedStepsLength, totalLength))
+        }
         for (s in effectiveSteps) {
             s.user_input?.tags?.forEach { if (it.startsWith(CLIENT_MSG_TAG_PREFIX)) seenClientTags.add(it) }
         }
@@ -520,7 +528,11 @@ abstract class TrajectoryProcessor(
         update.context_window_usage?.let { contextUsage = it }
 
         if (effectiveSteps.isNotEmpty()) {
-            val isInitialFullSync = initialPage || (effectiveIndices.firstOrNull() == 0) || (completedTurns.isEmpty() && activeStepsMap.isEmpty())
+            // Live deltas can include the first prompt. Only a complete replay
+            // can replace the transcript. Paged snapshots are explicit.
+            val fullReplay = effectiveSteps.size == totalLength && effectiveIndices.size == totalLength &&
+                effectiveIndices.indices.all { effectiveIndices[it] == it }
+            val isInitialFullSync = initialPage || fullReplay || (completedTurns.isEmpty() && activeStepsMap.isEmpty())
             effectiveSteps.forEachIndexed { i, st ->
                 val idx = effectiveIndices.getOrNull(i) ?: return@forEachIndexed
                 val done = st.status == CortexStepStatus.CORTEX_STEP_STATUS_DONE
@@ -759,6 +771,13 @@ abstract class TrajectoryProcessor(
             val step = steps[i]
 
             if (step.type == CortexStepType.CORTEX_STEP_TYPE_USER_INPUT || step.user_input != null) {
+                // A replayed prompt is an edit to its own row, not the start
+                // of a new reply. Keep the active turn, its id and its usage.
+                if (stepIndex < activeTurnStartStep) {
+                    val existing = completedTurns.indexOfFirst { it is ChatTurn.User && it.stepIndex == stepIndex }
+                    if (existing >= 0) completedTurns[existing] = userTurnOf(step, stepIndex)
+                    continue
+                }
                 finalizeActiveTurn()
                 savedUsage.clear()
                 pendingUserTurn = null

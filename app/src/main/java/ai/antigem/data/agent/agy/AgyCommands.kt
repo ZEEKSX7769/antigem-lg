@@ -58,22 +58,30 @@ internal class AgyCommands {
             publish()
             return null
         }
-        val running = update.status == CascadeRunStatus.CASCADE_RUN_STATUS_RUNNING
+        val idle = update.status == CascadeRunStatus.CASCADE_RUN_STATUS_IDLE
         val steps = update.main_trajectory_update?.steps_update
         var refresh = initial
         val previousSteps = if (update.background_tasks_update == null) emptyMap() else foreground.toMap()
-        if (!running) foreground.clear()
-        if (running && steps != null) {
+        if (idle) foreground.values.removeAll { !it.isBackground }
+        if (!idle && steps != null) {
             // An initial page may omit an older call. Only a step update or the end of
             // the run settles that call. Never treat the history boundary as an exit.
             if (steps.total_length > 0) foreground.keys.removeAll { it >= steps.total_length }
             steps.steps.forEachIndexed { i, step ->
                 val index = steps.indices.getOrNull(i) ?: i
                 val old = foreground[index]
+                val task = step.task_details
+                val taskId = task?.id.orEmpty()
                 if (step.status != CortexStepStatus.CORTEX_STEP_STATUS_RUNNING || !step.isCommand() ||
-                    !step.task_details?.id.isNullOrBlank()) {
+                    task?.requires_input_approval == true) {
                     foreground.remove(index)
-                    if (!initial && !step.task_details?.id.isNullOrBlank() && step.isCommand()) refresh = true
+                } else if (taskId.isNotBlank()) {
+                    // The step acquires its task ID before the slot update arrives. Keep
+                    // the live command through this handoff, never infer jobs from history.
+                    if (!initial && taskId !in background && old?.isBackground != true) {
+                        if (old != null) foreground[index] = old.copy(id = taskId, isBackground = true)
+                        refresh = true
+                    }
                 } else {
                     val meta = step.metadata
                     val key = step.run_command?.command_id.orEmpty().ifBlank {
@@ -105,6 +113,7 @@ internal class AgyCommands {
             }
             if (slots.size == delta.total_length) {
                 background.keys.retainAll(slots.values.toSet())
+                foreground.values.removeAll { it.isBackground }
                 refresh = false
             } else {
                 // A unary list doesn't promise the same order as the stream.
@@ -122,6 +131,7 @@ internal class AgyCommands {
         if (id != chat || token != revision) return
         val next = tasks.mapNotNull { it.command(id, null) }
         background.clear()
+        foreground.values.removeAll { it.isBackground }
         for (command in next) background[command.id] = command
         publish()
     }
@@ -138,19 +148,22 @@ internal class AgyCommands {
             ?: step?.metadata?.started_at.ms() ?: start_time.ms()
         return RunningCommand(
             AgentKind.AGY, chatId, task_id,
-            step?.label().orEmpty().ifBlank { previous?.command ?: tool_summary.ifBlank { description.ifBlank { tool_name } } },
+            step?.label().orEmpty().ifBlank { description.ifBlank { previous?.command ?: tool_summary.ifBlank { tool_name } } },
             start ?: previous?.startedAtMs ?: System.currentTimeMillis(), true,
+            RunningCommandKillScope.COMMAND,
             stepIndex = step_index, toolCallId = previous?.toolCallId ?: step?.metadata?.tool_call?.id,
             startTimeEstimated = start == null && previous?.startTimeEstimated != false
         )
     }
 
     private val shellTools = setOf("run_command", "bash", "terminal", "shell_exec")
-    private fun Step.isCommand() = run_command != null || type == CortexStepType.CORTEX_STEP_TYPE_RUN_COMMAND ||
+    private fun Step.isCommand() = !generic?.args?.get("CommandLine").isNullOrBlank() ||
+        run_command != null || type == CortexStepType.CORTEX_STEP_TYPE_RUN_COMMAND ||
         metadata?.tool_call?.name.orEmpty().lowercase() in shellTools
     private fun Step.label() = run_command?.command_line.orEmpty()
         .ifBlank { run_command?.proposed_command_line.orEmpty() }
         .ifBlank { run_command?.command.orEmpty() }
+        .ifBlank { generic?.args?.get("CommandLine").orEmpty() }
         .ifBlank { metadata?.tool_summary.orEmpty() }
     private fun Timestamp?.ms() = this?.let { it.seconds * 1000L + it.nanos / 1_000_000L }?.takeIf { it > 0 }
 }

@@ -14,6 +14,7 @@ import ai.antigem.data.teams.safety.TeamNeeds
 import ai.antigem.data.teams.store.TeamFiles
 import ai.antigem.data.teams.chats.ChatRouter as ChatRouterOrder
 import ai.antigem.data.teams.store.TeamsDb
+import ai.antigem.data.teams.store.TeamWorkStore
 import ai.antigem.domain.model.AgentKind
 import ai.antigem.ui.chat.ChatViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -51,6 +52,7 @@ object TeamCore {
     internal lateinit var vm: ChatViewModel
     lateinit var files: TeamFiles
         private set
+    internal lateinit var workStore: TeamWorkStore
     internal lateinit var db: TeamsDb
     internal lateinit var engine: EngineRunner
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -92,6 +94,7 @@ object TeamCore {
         vm = viewModel
         TeamSecret.init(app)
         files = TeamFiles.under(LocalEnvironmentManager.getHomeDir(app))
+        workStore = TeamWorkStore(app)
         db = TeamsDb(app, files.dbFile)
         engine = EngineRunner(app, scope, vm)
         // a member's chat on the normal chat screen keeps its persona and tools
@@ -368,6 +371,7 @@ object TeamCore {
         }
         // its chats stay in their agents, hidden: the gate keeps their ids
         val name = member(id)?.name ?: "A member"
+        workStore.deleteMember(id)
         files.deleteMember(id)
         reload()
         db.addActivity("member", "$name left", memberId = id)
@@ -543,6 +547,7 @@ object TeamCore {
     }
 
     fun deleteChat(chatId: String) {
+        workStore.deleteChat(chatId)
         db.deleteChat(chatId)
         bump()
     }

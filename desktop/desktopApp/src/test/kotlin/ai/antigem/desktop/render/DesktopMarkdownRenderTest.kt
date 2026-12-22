@@ -24,8 +24,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.*
 import org.junit.Rule
@@ -450,5 +453,48 @@ class DesktopMarkdownRenderTest {
         compose.onNodeWithTag("desktop-math-fallback").assertExists()
         compose.onNodeWithTag("desktop-code-block").assertExists()
         compose.onNodeWithText("javascript:alert(1)", substring = true).assertExists()
+    }
+
+    @Test
+    fun bareHttpAutolinkDoesNotConsumeCjkPunctuationOrAdjacentMarkdown() {
+        val openedUrls = mutableListOf<String>()
+        val rich = buildDesktopRichText(
+            text = "- **新 PR**：https://github.com/antigem/antigem_languages/pull/113（*Update Chinese (Simplified) (zh-Hans) for v3.0.0-beta.2*）",
+            isDark = false,
+            strikethrough = false,
+            primaryColor = Color.Blue,
+            baseTextColor = Color.Black,
+            ink = null,
+            fileLinkHandler = FileLinkHandler(),
+            externalOpener = DesktopExternalUrlOpener { openedUrls.add(it); true },
+        )
+
+        val text = rich.annotated.text
+        assertEquals(
+            "- 新 PR：https://github.com/antigem/antigem_languages/pull/113（Update Chinese (Simplified) (zh-Hans) for v3.0.0-beta.2）",
+            text,
+        )
+
+        val links = rich.annotated.getLinkAnnotations(0, text.length)
+        assertEquals(1, links.size)
+        val linkRange = links.single()
+        assertEquals(
+            "https://github.com/antigem/antigem_languages/pull/113",
+            text.substring(linkRange.start, linkRange.end),
+        )
+        linkRange.item.linkInteractionListener?.onClick(linkRange.item)
+        assertEquals(listOf("https://github.com/antigem/antigem_languages/pull/113"), openedUrls)
+
+        assertTrue(
+            rich.annotated.spanStyles.any {
+                it.item.fontWeight == FontWeight.Bold && text.substring(it.start, it.end) == "新 PR"
+            }
+        )
+        assertTrue(
+            rich.annotated.spanStyles.any {
+                it.item.fontStyle == FontStyle.Italic &&
+                    text.substring(it.start, it.end) == "Update Chinese (Simplified) (zh-Hans) for v3.0.0-beta.2"
+            }
+        )
     }
 }

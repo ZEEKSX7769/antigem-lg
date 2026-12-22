@@ -151,6 +151,10 @@ first when picking the work up.
 
 ## Phase 2 · Teams & chats (started 2026-12-05)
 
+### 2026-12-22 · Member activity and session history
+
+Group, team and side chats use overlapping 60-line windows. The member activity row, work summaries under new replies and expandable history rows open a read-only sheet. It shows 24 steps per window and retains cursors for navigation. Older group replies keep their original digest. Native reads use temporary transcripts and bounded provider pages. Antigravity uses a bounded subscription snapshot and shows previews only. The normal chat selection and approval broker remain in control. Debug compilation and 61 Teams and drawer unit tests passed. Host SQLite covered 325 messages across 10 windows. Android instrumentation, phone review and memory profiling remain pending.
+
 ### Design notes (decided while building)
 - **Letters start here.** Group / team / side chat turns and side-chat answers go through `letters` (teams.db) and
   `mail/Scheduler` (members with letters, not paused, healthy, not busy in a DM, ≤ "working at once"; one place per

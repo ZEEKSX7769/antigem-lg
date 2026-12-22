@@ -158,6 +158,7 @@ class CodexChatBackend(
     private val commands = MutableStateFlow<List<RunningCommand>>(emptyList())
     override val runningCommands = commands.asStateFlow()
     private var commandsConnected = false
+    private val processes = CodexProcesses()
 
     override suspend fun killRunningCommand(command: RunningCommand): Boolean = withContext(worker) {
         val id = command.conversationId
@@ -1553,6 +1554,47 @@ class CodexChatBackend(
         }
     }
 
+    /** Detached, preview-only read. No shared transcript, selection or loadOlder state. */
+    internal suspend fun previewPage(id: String, cursor: String?, detail: String?): Pair<List<ChatMessage>, String?> {
+        var limit = 4
+        while (true) {
+            val response = client.rpcSized("thread/turns/list", buildJsonObject {
+                put("threadId", id)
+                put("limit", limit)
+                put("itemsView", "full")
+                put("sortDirection", "desc")
+                cursor?.let { put("cursor", it) }
+            }, preview = true, bounded = true)
+            if (response.exceptionOrNull() is MemoryPageTooLarge && limit > 1) {
+                limit /= 2
+                continue
+            }
+            val page = response.getOrThrow().first.obj()
+            val transcript = CodexTranscript(id, host)
+            transcript.loadHistory(checkNotNull(page.a("data")).map { checkNotNull(it.obj()) }.asReversed(), active = false)
+            if (detail != null) {
+                val (turnId, itemId) = checkNotNull(transcript.itemOf(detail))
+                var next: String? = null
+                var attempts = 0
+                do {
+                    val items = client.rpcSized("thread/items/list", buildJsonObject {
+                        put("threadId", id)
+                        put("turnId", turnId)
+                        put("limit", 8)
+                        next?.let { put("cursor", it) }
+                    }, bounded = true).getOrThrow().first.obj()
+                    val item = items.a("data").orEmpty().mapNotNull { it.obj()?.o("item") }.firstOrNull { it.str("id") == itemId }
+                    if (item != null) {
+                        transcript.applyFullItem(turnId, item)
+                        break
+                    }
+                    next = items.str("nextCursor")?.takeIf { it.isNotBlank() }
+                } while (next != null && ++attempts < 20)
+            }
+            return transcript.toChatMessages(id, emptySet(), null) to page.str("nextCursor")?.takeIf { it.isNotBlank() }
+        }
+    }
+
     /** Newest page first. Discard each transcript once memory has extracted its text. */
     internal suspend fun memoryPages(id: String, tailOnly: Boolean, consume: (List<ChatMessage>) -> Boolean) {
         var cursor: String? = null
@@ -2234,6 +2276,7 @@ class CodexChatBackend(
                     }
                     "exited" -> {
                         commands.value = emptyList()
+                        processes.clear()
                         shadows.clear()
                         transcript.settleAll()
                         // every running turn ended with the process
@@ -2285,6 +2328,7 @@ class CodexChatBackend(
             if (method == "turn/completed") titleRuns[tid]?.complete(titleAnswers.remove(tid))
             return
         }
+        if (tid != null) processes.accept(tid, method, p)
         when (method) {
             "serverRequest/resolved" -> if (key != null) {
                 val expired = pendingAll.remove(key)
@@ -2353,7 +2397,8 @@ class CodexChatBackend(
             }
             return
         }
-        if (changed) emitSoon()
+        // A late exit may be absent from a reloaded completed turn.
+        if (changed || (method == "item/completed" && p.o("item").str("type") == "commandExecution")) emitSoon()
     }
 
     /** Every model Codex offers, hidden ones included (the title model can be hidden). */
@@ -2463,6 +2508,7 @@ class CodexChatBackend(
 
     /** Everything that may have been missed while the event stream was down (on [worker]). */
     private suspend fun resync() {
+        processes.clear()
         scheduleRefresh()
         attachedId?.takeIf { it in createdSnapshot() }?.let { reload(it, latestOnly = true) }
     }
@@ -2491,7 +2537,7 @@ class CodexChatBackend(
         if (loadingHistory) return
         val mine = pendingAll.values.filter { it.threadId == id }
         val awaiting = mine.filter { !it.isQuestion }.mapNotNull { it.itemId }.toSet()
-        commands.value = transcript.runningCommands(awaiting).map {
+        commands.value = (transcript.runningCommands(awaiting) + processes.background(id)).map {
             if (commandsConnected) it else it.copy(state = CommandState.UNCONFIRMED)
         }
         val question = mine.firstOrNull { it.isQuestion }?.let { q ->

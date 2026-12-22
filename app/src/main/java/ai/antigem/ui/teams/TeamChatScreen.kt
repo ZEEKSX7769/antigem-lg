@@ -64,6 +64,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.produceState
+import ai.antigem.data.teams.chats.MemberWork
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -446,6 +451,29 @@ private fun MembersControlSheet(chatId: String, vm: ChatViewModel?, onDismiss: (
     }
 }
 
+private const val GROUP_PAGE = 60
+private data class GroupWindow(val lines: List<ChatLine>, val older: Boolean, val newer: Long?)
+
+// Shift half a page so LazyColumn can retain a visible message by its sequence key.
+// A null newer boundary means the next move returns to the live tail.
+private fun groupWindow(id: String, before: Long): GroupWindow {
+    val db = TeamCore.db
+    val rows = db.lines(id, limit = GROUP_PAGE + 1, beforeSeq = before)
+    val next = if (before == Long.MAX_VALUE) null else db.newerBoundary(id, before, GROUP_PAGE / 2)
+    return GroupWindow(rows.takeLast(GROUP_PAGE), rows.size > GROUP_PAGE, next)
+}
+
+@Composable
+private fun quotedLine(id: String, seq: Long?, lines: List<ChatLine>): ChatLine? {
+    if (seq == null) return null
+    lines.firstOrNull { it.seq == seq }?.let { return it }
+    return key(id, seq) {
+        produceState<ChatLine?>(null) {
+            value = withContext(Dispatchers.IO) { TeamCore.db.line(seq)?.takeIf { it.chatId == id } }
+        }.value
+    }
+}
+
 /** Shared feed for the drawer, standalone group or side chat, and a team's Chat tab. */
 @Composable
 internal fun TeamChatContent(
@@ -461,10 +489,20 @@ internal fun TeamChatContent(
 ) {
     val version by TeamCore.version.collectAsState()
     val chat = remember(chatId, version) { TeamCore.chat(chatId) } ?: return
-    val lines = remember(chatId, version) { TeamCore.lines(chatId) }
+    var before by rememberSaveable(chatId) { mutableStateOf(Long.MAX_VALUE) }
+    var jump by remember { mutableStateOf(false) }
+    var anchor by remember { mutableStateOf<Long?>(null) }
+    val loaded by produceState<Pair<Long, GroupWindow>?>(null, chatId, before, version) {
+        value = before to withContext(Dispatchers.IO) { groupWindow(chatId, before) }
+    }
+    val (boundary, page) = loaded ?: return
+    val lines = page.lines
+    val latest = boundary == Long.MAX_VALUE
+    var work by remember { mutableStateOf<WorkTarget?>(null) }
+    work?.let { MemberWorkSheet(it) { work = null } }
     val members = remember(chat.memberIds, version) { chat.memberIds.mapNotNull { TeamCore.member(it) } }
     // Target a separate end marker so even a reply taller than the viewport ends above the input.
-    val tail = lines.size.coerceAtLeast(1) + if (introduction == null) 0 else 1
+    val tail = lines.size.coerceAtLeast(1) + (if (introduction == null) 0 else 1) + (if (page.older) 1 else 0) + (if (latest) 0 else 1)
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = if (lines.isEmpty()) 0 else tail)
     val scope = rememberCoroutineScope()
     val input = rememberTextFieldState()
@@ -486,8 +524,22 @@ internal fun TeamChatContent(
         onDispose { TeamsNav.notViewing(chatId) }
     }
     val newest = lines.lastOrNull()?.seq
-    LaunchedEffect(newest, isVisible) {
-        if (isVisible) {
+    LaunchedEffect(boundary) {
+        val seq = anchor ?: return@LaunchedEffect
+        val index = lines.indexOfFirst { it.seq == seq }
+        if (!jump && index >= 0) {
+            listState.requestScrollToItem(index + (if (introduction == null) 0 else 1) + (if (page.older) 1 else 0))
+        }
+        anchor = null
+    }
+    LaunchedEffect(latest, jump) {
+        if (latest && jump) {
+            listState.requestScrollToItem(tail)
+            jump = false
+        }
+    }
+    LaunchedEffect(newest, isVisible, latest) {
+        if (isVisible && latest) {
             TeamCore.markRead(chatId)
             ai.antigem.data.teams.attention.TeamNotifier.clear(chatId)
         }
@@ -499,12 +551,12 @@ internal fun TeamChatContent(
         val follow = previous == null || (!listState.canScrollForward && !listState.isScrollInProgress)
         SideEffect {
             previous = newest
-            if (follow && newest != null) listState.requestScrollToItem(tail)
+            if (follow && latest && newest != null && anchor == null) listState.requestScrollToItem(tail)
         }
     }
     BackHandler(enabled = isVisible && expanded) { onExpandedChange(false) }
     LaunchedEffect(expanded) { if (expanded) onBottomAreaTopChanged(null) }
-    val reply = replySeq?.let { seq -> lines.firstOrNull { it.seq == seq } }
+    val reply = quotedLine(chatId, replySeq, lines)
     val backdrop = LocalChatPage.current
     CompositionLocalProvider(LocalChatPage provides backdrop.takeUnless { expanded }) {
         ChatFrame(
@@ -519,7 +571,8 @@ internal fun TeamChatContent(
                         replySeq = null
                         mentionBarForced = false
                         onExpandedChange(false)
-                        listState.requestScrollToItem(tail + 1)
+                        before = Long.MAX_VALUE
+                        jump = true
                     }
                 )
             }
@@ -540,16 +593,36 @@ internal fun TeamChatContent(
                             TeamChatEmptyState(chat, members, compact, ::mention)
                         }
                     }
-                    items(lines, key = { it.seq }) { line ->
+                    if (page.older) item("older") {
+                        TextButton(onClick = {
+                            anchor = lines.first().seq
+                            before = lines[GROUP_PAGE / 2].seq
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text(L.teams.teamChat.older)
+                        }
+                    }
+                    itemsIndexed(lines, key = { _, line -> line.seq }) { index, line ->
                         CompositionLocalProvider(LocalChatType provides ChatType.answer) {
-                            LineRow(line, lines, vm, onReply = { replySeq = line.seq })
+                            val prev = lines.getOrNull(index - 1)
+                            val grouped = prev != null && prev.speaker == line.speaker && line.createdAt - prev.createdAt in 0L..180_000L
+                            LineRow(line, lines, grouped, onWork = { work = it }, onReply = { replySeq = line.seq })
+                        }
+                    }
+                    if (!latest) item("newer") {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                            TextButton(onClick = {
+                                anchor = lines.lastOrNull()?.seq
+                                before = page.newer ?: Long.MAX_VALUE
+                            }) { Text(L.teams.teamChat.newer) }
+                            TextButton(onClick = { before = Long.MAX_VALUE; jump = true }) { Text(L.teams.teamChat.latest) }
                         }
                     }
                     item("tail") { Spacer(Modifier.height(1.dp)) }
                 }
             }
             ChatJumpButton(listState, expanded, onBottomAreaTopChanged, promptNavigation = {}) {
-                scope.launch { listState.scrollToItem(tail) }
+                if (latest) scope.launch { listState.scrollToItem(tail) }
+                else { before = Long.MAX_VALUE; jump = true }
             }
         }
     }
@@ -573,7 +646,8 @@ private fun TeamChatComposer(
     val chatId = chat.id
     val speakingMap by ChatEngine.speaking.collectAsState()
     val queuedMap by ChatEngine.queued.collectAsState()
-    val speaking = speakingMap[chatId]?.let { TeamCore.member(it) }
+    val active by MemberWork.running.collectAsState()
+    val speaking = TeamCore.member(active[chatId]?.memberId ?: speakingMap[chatId])
     val text = input.text.toString()
     val lastWord = text.take(input.selection.min).takeLastWhile { !it.isWhitespace() }
     val typingMention = lastWord.startsWith("@")
@@ -668,6 +742,9 @@ private fun TeamChatAccessories(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
         }
     }
+    val running by MemberWork.running.collectAsState()
+    var peek by remember(chatId) { mutableStateOf<WorkTarget?>(null) }
+    peek?.let { MemberWorkSheet(it) { peek = null } }
     // Live working / speaking pill
     AnimatedVisibility(
         visible = speaking != null,
@@ -675,6 +752,7 @@ private fun TeamChatAccessories(
         exit = shrinkVertically() + fadeOut()
     ) {
         speaking?.let { sp ->
+            val active = running[chatId]?.takeIf { it.memberId == sp.id }
             val pulse = rememberInfiniteTransition(label = "speakingPulse")
             val dotAlpha by pulse.animateFloat(
                 initialValue = 0.35f,
@@ -689,6 +767,9 @@ private fun TeamChatAccessories(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 4.dp)
+                    .then(if (active == null) Modifier else Modifier.clickable(role = Role.Button) {
+                        peek = WorkTarget(active.sessionId)
+                    })
             ) {
                 Row(
                     modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
@@ -698,6 +779,11 @@ private fun TeamChatAccessories(
                     Spacer(Modifier.width(8.dp))
                     Box(Modifier.size(7.dp).clip(CircleShape).background(AppColors.success.copy(alpha = dotAlpha)))
                     Spacer(Modifier.width(6.dp))
+                    if (active != null) {
+                        WorkStatus(active, sp.name, Modifier.weight(1f))
+                        Icon(Icons.Outlined.ChevronRight, L.teams.teamChat.work)
+                        return@Row
+                    }
                     val busyElsewhere = TeamCore.stateLine(sp.id).let { it != "in ${chat.title}" && it.startsWith("in ") }
                     Text(
                         text = if (busyElsewhere) L.teams.teamChat.nameWillAnswerWhenFreeState(sp.name, TeamCore.stateLine(sp.id))
@@ -922,12 +1008,12 @@ private fun speakerName(l: ChatLine) = when (l.speaker) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LineRow(l: ChatLine, all: List<ChatLine>, vm: ChatViewModel?, onReply: () -> Unit) {
+private fun LineRow(l: ChatLine, all: List<ChatLine>, grouped: Boolean, onWork: (WorkTarget) -> Unit, onReply: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var showActions by remember { mutableStateOf(false) }
     var tellWrong by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    val replied = l.replyTo?.let { r -> all.firstOrNull { it.seq == r } }
+    val replied = quotedLine(l.chatId, l.replyTo, all)
 
     when (l.speaker) {
         "core" -> if (l.taskRef != null) {
@@ -986,20 +1072,20 @@ private fun LineRow(l: ChatLine, all: List<ChatLine>, vm: ChatViewModel?, onRepl
         "user" -> Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
+                .padding(start = 48.dp, end = 16.dp, top = if (grouped) 2.dp else 12.dp, bottom = 2.dp),
             horizontalAlignment = Alignment.End
         ) {
             Box {
                 Column(
                     modifier = Modifier
-                        .widthIn(max = 320.dp)
-                        .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 5.dp))
+                        .widthIn(max = 520.dp)
+                        .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 22.dp, bottomEnd = 4.dp))
                         .background(AppColors.userBubble)
                         .combinedClickable(
                             onClick = { showActions = !showActions },
                             onLongClick = { menu = true }
                         )
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .padding(horizontal = 16.dp, vertical = 10.5.dp)
                 ) {
                     replied?.let {
                         Row(
@@ -1025,6 +1111,8 @@ private fun LineRow(l: ChatLine, all: List<ChatLine>, vm: ChatViewModel?, onRepl
                 }
                 LineMenu(menu, l, onDismiss = { menu = false }, onReply = onReply, onTellWrong = {}, context = context)
             }
+            Text(shortLineTime(l.createdAt), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 4.dp))
             AnimatedVisibility(visible = showActions, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 Row(
                     modifier = Modifier.padding(top = 4.dp, end = 2.dp),
@@ -1044,79 +1132,47 @@ private fun LineRow(l: ChatLine, all: List<ChatLine>, vm: ChatViewModel?, onRepl
         else -> {
             val m = TeamCore.member(l.speaker)
             val agentColor = m?.agentKind?.accent() ?: MaterialTheme.colorScheme.primary
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .combinedClickable(
-                        onClick = { showActions = !showActions },
-                        onLongClick = { menu = true }
-                    )
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
-            ) {
-                // Member header row: face + name + subtle role/agent badge + relative time
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (m != null) MemberFace(m, 26.dp) else Spacer(Modifier.size(26.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = m?.name ?: L.teams.teamChat.aFormerMember,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (m != null) {
-                        val badge = m.role.ifBlank { MemberHealth.agentName(m.agentKind) }
-                        Spacer(Modifier.width(6.dp))
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = agentColor.copy(alpha = 0.12f)
-                        ) {
-                            Text(
-                                text = badge,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = agentColor,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                            )
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 24.dp,
+                top = if (grouped) 2.dp else 12.dp, bottom = 2.dp)) {
+                if (!grouped && m != null) MemberFace(m, 32.dp) else Spacer(Modifier.width(32.dp))
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.weight(1f)) {
+                    Column(Modifier.widthIn(max = 520.dp)) {
+                        if (!grouped) Text(m?.name ?: L.teams.teamChat.aFormerMember,
+                            modifier = Modifier.padding(start = 6.dp, bottom = 3.dp),
+                            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                            color = agentColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val shape = RoundedCornerShape(topStart = 4.dp, topEnd = 22.dp, bottomEnd = 22.dp, bottomStart = 22.dp)
+                        Column(Modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .combinedClickable(onClick = { showActions = !showActions }, onLongClick = { menu = true })
+                            .padding(horizontal = 16.dp, vertical = 10.5.dp)) {
+                            val body = remember(l.text, m?.name) {
+                                if (m == null) l.text else l.text.removePrefix("[${m.name}]")
+                                    .trimStart().removePrefix("${m.name}: ").ifBlank { l.text }
+                            }
+                            val block = remember(body) {
+                                '\n' in body || body.startsWith("#") || body.startsWith("> ") ||
+                                    body.startsWith("- ") || "```" in body || "![" in body || "<" in body || "://" in body
+                            }
+                            if (block) ai.antigem.ui.components.MarkdownContent(content = body)
+                            else ai.antigem.ui.components.FormattedInlineText(text = body, style = ChatType.answer.body)
                         }
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = shortLineTime(l.createdAt),
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-                    )
-                }
-
-                // Editorial message body (matches MessageBubble assistant typography)
-                Box(modifier = Modifier.fillMaxWidth().padding(start = 34.dp, top = 4.dp)) {
-                    Column(Modifier.fillMaxWidth()) {
-                        ai.antigem.ui.components.MarkdownContent(content = l.text)
-
-                        l.digest?.let { digest ->
-                            Spacer(Modifier.height(6.dp))
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Build,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(
-                                        text = digest,
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(shortLineTime(l.createdAt), style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            val session = l.workSession
+                            if (session != null || l.digest != null) {
+                                Row(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(10.dp))
+                                    .then(if (session == null) Modifier else Modifier.clickable(role = Role.Button) {
+                                        onWork(WorkTarget(session, l.seq))
+                                    }).padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(Icons.Outlined.Build, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    val info = l.digest?.removePrefix("What it did: ") ?: L.teams.teamChat.work
+                                    Text(if (l.workMs > 0) "${workTime(l.workMs)} · $info" else info,
+                                        Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (session != null) Icon(Icons.Outlined.ChevronRight, L.teams.teamChat.work, Modifier.size(14.dp))
                                 }
                             }
                         }
@@ -1220,16 +1276,9 @@ private fun SmallActionIcon(
 
 private fun shortLineTime(at: Long): String {
     if (at <= 0L) return ""
-    val diff = (System.currentTimeMillis() - at).coerceAtLeast(0L)
-    val mins = diff / 60_000L
-    val hours = diff / 3_600_000L
-    val days = diff / 86_400_000L
-    return when {
-        mins < 1 -> "now"
-        hours < 1 -> "${mins}m"
-        days < 1 -> "${hours}h"
-        else -> "${days}d"
-    }
+    val date = java.util.Date(at)
+    return if (android.text.format.DateUtils.isToday(at)) java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(date)
+    else java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(date)
 }
 
 /** Long-press → "Tell Raj what was wrong": a short correction kept for the member's next turn (nothing runs now). */

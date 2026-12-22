@@ -67,6 +67,7 @@ import ai.antigem.ui.components.ChatToastType
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -1510,64 +1511,72 @@ private fun TeamChatDrawerRow(
         if (isPinned) L.drawer.chatHistoryDrawer.pinned else null,
         formatRelativeTime(chat.updatedAt).takeIf { marker == ModernUi.Marker.HIDDEN && it.isNotBlank() }
     ).joinToString(", ")
-    Box {
-        SessionSurface(
-            state, rowKey, menuAnchor, isSelected, description, showMenu,
-            onOpenMenu = if (hasActions) ({ showMenu = true }) else null, onSelect = onSelect
-        ) {
-            val details = marker != ModernUi.Marker.HIDDEN
-            SessionTitle(chat.title, isSelected, if (details) formatRelativeTime(chat.updatedAt) else null)
-            if (details) {
-                TeamMarker(marker, kindLabel) { size ->
-                    val faces = remember(chat.memberIds) {
-                        chat.memberIds.asSequence().mapNotNull { ai.antigem.data.teams.TeamCore.member(it) }.take(3).toList()
+    var expanded by rememberSaveable(chat.id) { mutableStateOf(false) }
+    Column {
+        Box {
+            SessionSurface(
+                state, rowKey, menuAnchor, isSelected, description, showMenu,
+                onOpenMenu = if (hasActions) ({ showMenu = true }) else null, onSelect = onSelect
+            ) {
+                val details = marker != ModernUi.Marker.HIDDEN
+                SessionTitle(chat.title, isSelected, if (details) formatRelativeTime(chat.updatedAt) else null)
+                if (details) {
+                    TeamMarker(marker, kindLabel) { size ->
+                        val faces = remember(chat.memberIds) {
+                            chat.memberIds.asSequence().mapNotNull { ai.antigem.data.teams.TeamCore.member(it) }.take(3).toList()
+                        }
+                        StackedMemberFaces(faces = faces, size = size)
                     }
-                    StackedMemberFaces(faces = faces, size = size)
+                }
+                if (isSpeaking) StatusDot(MaterialTheme.colorScheme.primary)
+                if (unread > 0) StatusDot(ai.antigem.ui.teams.TeamsAccent)
+                IconButton(onClick = { expanded = !expanded }, modifier = Modifier.size(40.dp)) {
+                    Icon(if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        L.teams.teamChat.memberChats, modifier = Modifier.size(18.dp))
                 }
             }
-            if (isSpeaking) StatusDot(MaterialTheme.colorScheme.primary)
-            if (unread > 0) StatusDot(ai.antigem.ui.teams.TeamsAccent)
-        }
 
-        ChatContextMenu(
-            anchor = menuAnchor,
-            expanded = showMenu,
-            title = chat.title,
-            agentLabel = kindLabel,
-            icon = { TeamsEmblemIcon(16.dp) },
-            onDismiss = { showMenu = false }
-        ) {
-            if (onTogglePin != null) {
-                ChatMenuRow(
-                    if (isPinned) L.drawer.chatHistoryDrawer.unpin else L.drawer.chatHistoryDrawer.pinToTop,
-                    Icons.Outlined.PushPin
-                ) {
-                    showMenu = false
-                    onTogglePin()
+            ChatContextMenu(
+                anchor = menuAnchor,
+                expanded = showMenu,
+                title = chat.title,
+                agentLabel = kindLabel,
+                icon = { TeamsEmblemIcon(16.dp) },
+                onDismiss = { showMenu = false }
+            ) {
+                if (onTogglePin != null) {
+                    ChatMenuRow(
+                        if (isPinned) L.drawer.chatHistoryDrawer.unpin else L.drawer.chatHistoryDrawer.pinToTop,
+                        Icons.Outlined.PushPin
+                    ) {
+                        showMenu = false
+                        onTogglePin()
+                    }
                 }
-            }
-            if (onToggleMute != null) {
-                ChatMenuRow(
-                    if (muted) L.teams.teamChat.unmute else L.teams.teamChat.muteUntilIUnmute,
-                    if (muted) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff
-                ) {
-                    showMenu = false
-                    onToggleMute()
+                if (onToggleMute != null) {
+                    ChatMenuRow(
+                        if (muted) L.teams.teamChat.unmute else L.teams.teamChat.muteUntilIUnmute,
+                        if (muted) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff
+                    ) {
+                        showMenu = false
+                        onToggleMute()
+                    }
                 }
-            }
-            if (onOpenTeamsHub != null) {
-                ChatMenuRow(L.teams.drawer.openTeams, Icons.Outlined.Groups) {
-                    showMenu = false
-                    onOpenTeamsHub()
+                if (onOpenTeamsHub != null) {
+                    ChatMenuRow(L.teams.drawer.openTeams, Icons.Outlined.Groups) {
+                        showMenu = false
+                        onOpenTeamsHub()
+                    }
                 }
-            }
-            if (onRequestDelete != null) {
-                if (onTogglePin != null || onToggleMute != null || onOpenTeamsHub != null) ChatMenuDivider()
-                ChatMenuRow(L.teams.teamChat.deleteChat, Icons.Default.Delete, danger = true) {
-                    showMenu = false
-                    onRequestDelete()
+                if (onRequestDelete != null) {
+                    if (onTogglePin != null || onToggleMute != null || onOpenTeamsHub != null) ChatMenuDivider()
+                    ChatMenuRow(L.teams.teamChat.deleteChat, Icons.Default.Delete, danger = true) {
+                        showMenu = false
+                        onRequestDelete()
+                    }
                 }
             }
         }
+        if (expanded) ai.antigem.ui.teams.DrawerMemberChats(chat.id)
     }
 }

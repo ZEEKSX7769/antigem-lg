@@ -46,6 +46,10 @@ type Manager struct {
 	// BinPath is the --opencode-bin flag ("" = look it up).
 	BinPath string
 
+	// Remember a bounded set of exits to reject late tool results. Guarded by mu.
+	recentExits [64]string
+	exitIndex   int
+
 	mu        sync.Mutex
 	toolNames map[string]map[toolInputKey]string // session → pending input names, guarded by mu
 	cmd       *exec.Cmd
@@ -399,6 +403,7 @@ func (m *Manager) start() error {
 
 	m.mu.Lock()
 	m.toolNames = nil
+	m.recentExits = [64]string{}
 	m.commands.Disconnect(true)
 	m.cmd, m.exited, m.address, m.password, m.startedAt = cmd, exited, addr.String(), password, time.Now()
 	m.mu.Unlock()

@@ -669,6 +669,11 @@ class DshBridgeClient(private val bridge: AgyBridgeService = AgyBridgeService.in
         r.transcript ?: DshTranscriptPage(session = sessionId)
     }
 
+    internal suspend fun boundedEvent(sessionId: String, seq: Long): JsonObject {
+        val page = client.memoryPage<JsonObject>(get("/event?session=" + enc(sessionId) + "&seq=" + seq), DshJson)
+        return checkNotNull(page.o("event"))
+    }
+
     /** One event of a chat's log, whole (an opened card whose page carried a preview). */
     suspend fun event(sessionId: String, seq: Long): Result<JsonObject> = runCatching {
         val o = answer(execute(get("/event?session=" + enc(sessionId) + "&seq=" + seq)))

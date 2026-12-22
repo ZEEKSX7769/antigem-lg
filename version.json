@@ -45,21 +45,19 @@
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 173,
-    "version_name": "3.0.0-beta.2",
+    "version_code": 174,
+    "version_name": "3.0.0-beta.3",
     "changelog": [
-      "Customize your chat background in Settings → Appearance → Chat wallpaper. Preview 18 built-in scenes, follow light and dark mode, or choose your own photo. Adjust the fade or soften your photo",
-      "Type /antigem followed by a question in chat to get help with settings, shortcuts and troubleshooting from the built-in guide for your version of AntiGem",
-      "Choose and test voices from Fish Audio, ElevenLabs or a custom API in Settings → Chat & navigation → Read aloud. Chat and Jarvis can use separate voices and providers",
-      "Read aloud now loads the next part of a reply while you listen and caches online audio so you can skip back or replay it without another API request during the same session",
-      "A counter appears in chat when commands run for more than five seconds. Tap it to see each command, its status and elapsed time, or stop it where supported",
-      "Open the current agent's settings directly from the chat controls menu",
-      "The model picker is now centered and takes up at most half the window height",
-      "Fixed missing Codex questions so you can answer while Codex works or after it finishes. Tap an agent question's heading to collapse or expand it without losing your selections or typed answers",
-      "Chats now reconnect after a dropped connection and catch up on missed replies when you return to the app. Fixed Antigravity chats getting stuck after sending a message",
-      "Screenshots and other images returned by tools now stay grouped with the surrounding agent steps",
-      "Fixed large OpenCode screenshots failing to load. Expand the tool card to load the full image and tap to retry if needed",
-      "Settings search now keeps results visible and accepts new searches while the index refreshes"
+      "Follow Teams members’ tool calls, thinking and elapsed time live. Group chats now show avatars and group messages by sender",
+      "Expand a member’s sessions in the sidebar to browse them in read-only mode, or review the work behind a reply. Long histories now load in pages to reduce memory use",
+      "Pick or create variables directly in the context editor, get suggestions as you type and preview your draft",
+      "Preview pet actions with buttons that stay visible",
+      "Fixed missing live replies and flickering in Antigravity chats when loading conversation history",
+      "Antigravity and Codex commands now stay visible when they move to the background. You can also stop detached Antigravity tasks",
+      "OpenCode now restores active shells after reconnecting, tracks when they exit and lets you stop individual shells",
+      "Fixed plain web links picking up adjacent Chinese, Japanese or Korean text, trailing punctuation and Markdown formatting",
+      "Fixed a chat crash caused by empty inline LaTeX expressions",
+      "The Antigravity custom provider option is temporarily hidden from Settings, search and the built-in guide"
     ]
   },
   "alpha": {

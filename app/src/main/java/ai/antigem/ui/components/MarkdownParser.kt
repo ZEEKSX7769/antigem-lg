@@ -383,7 +383,7 @@ internal val INLINE_MARKDOWN_PATTERN: Pattern = Pattern.compile(
     "(conversation://[a-zA-Z0-9_./\\-#]+)|" +                                         // 8: Bare conversation link
     "(`([^`\\n]+)`)|" +                                                               // 9: Inline code `code`
     "(<code>(.*?)</code>)|" +                                                         // 11: HTML code <code>code</code>
-    "(?:https?://[^\\s<>\"'`]+)|" +                                                   // Bare http(s) URL (non-capturing: keeps group indices intact)
+    "(?:https?://(?:[A-Za-z0-9\\-._:/?#\\[\\]@!\$&()+,;=%{}]|~(?!~))+)|" +            // Bare http(s) URL (non-capturing: keeps group indices intact)
     "((?:[$]{2}|[$](?!\\s))([^$\\n]+)(?:[$]{2}|(?<!\\s)[$](?!\\d)))|" +               // 13: Inline Math $formula$
     "(\\\\\\((.*?)\\\\\\))|" +                                                        // 15: Inline Math \(formula\)
     "(\\*{3}(.+?)\\*{3})|" +                                                          // 17: Bold-Italic ***text***
@@ -404,6 +404,35 @@ internal val INLINE_MARKDOWN_PATTERN: Pattern = Pattern.compile(
     "(<kbd>(.*?)</kbd>)",                                                             // 47: HTML kbd <kbd>text</kbd>
     Pattern.DOTALL or Pattern.CASE_INSENSITIVE
 )
+
+/**
+ * Splits a bare `http(s)://` match into `(cleanUrl, trailing)` by stripping trailing sentence
+ * punctuation, Markdown emphasis/strikethrough delimiters, unmatched closing brackets, and
+ * unclosed trailing opening brackets while preserving balanced `() [] {}` inside URLs.
+ */
+internal fun splitBareUrlTrailing(raw: String): Pair<String, String> {
+    var end = raw.length
+    while (end > 0) {
+        val c = raw[end - 1]
+        val drop = when (c) {
+            '.', ',', ';', ':', '!', '?', '*', '_', '~', '(', '[', '{' -> true
+            ')' -> countCharUpTo(raw, end, ')') > countCharUpTo(raw, end, '(')
+            ']' -> countCharUpTo(raw, end, ']') > countCharUpTo(raw, end, '[')
+            '}' -> countCharUpTo(raw, end, '}') > countCharUpTo(raw, end, '{')
+            else -> false
+        }
+        if (drop) end-- else break
+    }
+    return raw.substring(0, end) to raw.substring(end)
+}
+
+private fun countCharUpTo(text: String, endExclusive: Int, target: Char): Int {
+    var count = 0
+    for (i in 0 until endExclusive) {
+        if (text[i] == target) count++
+    }
+    return count
+}
 
 /**
  * Full Markdown block parser supporting:

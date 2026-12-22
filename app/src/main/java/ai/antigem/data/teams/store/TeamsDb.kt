@@ -64,13 +64,18 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
             db.execSQL("ALTER TABLE sessions ADD COLUMN dmModel TEXT")
             db.execSQL("ALTER TABLE sessions ADD COLUMN dmEffort TEXT")
         }
-        // Some builds already wrote v8. Keep their transcript metadata even when the UI doesn't use it.
+        // v8: link member replies to their sessions and page through a chat's sessions.
         if (8 in upgrades) {
             db.execSQL("ALTER TABLE lines ADD COLUMN workSession TEXT")
             db.execSQL("ALTER TABLE lines ADD COLUMN workMs INTEGER NOT NULL DEFAULT 0")
             db.execSQL("CREATE INDEX chat_sessions ON sessions(chatId, archived, createdAt DESC, id)")
         }
     }
+
+    internal fun chatSessions(chatId: String, offset: Int, limit: Int): List<TeamSession> =
+        readableDatabase.query("sessions", null, "chatId = ? AND taskId IS NULL", arrayOf(chatId), null, null,
+            "archived, createdAt DESC, id", "$offset, $limit")
+            .use { c -> generateSequence { if (c.moveToNext()) sessionOf(c) else null }.toList() }
 
     // ------------------------------------------------------------------ sessions
 
@@ -189,6 +194,7 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
     fun addLine(l: ai.antigem.data.teams.ChatLine): Long = writableDatabase.insert("lines", null, ContentValues().apply {
         put("chatId", l.chatId); put("speaker", l.speaker); put("text", l.text); l.replyTo?.let { put("replyTo", it) }
         put("mentions", l.mentions.joinToString(",")); put("digest", l.digest); put("taskRef", l.taskRef); put("reactions", l.reactions)
+        put("workSession", l.workSession); put("workMs", l.workMs)
         put("level", l.level); l.round?.let { put("round", it) }; put("createdAt", l.createdAt)
     })
 
@@ -196,6 +202,11 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
     fun lines(chatId: String, afterSeq: Long = 0, limit: Int = 500, beforeSeq: Long = Long.MAX_VALUE): List<ai.antigem.data.teams.ChatLine> =
         readableDatabase.rawQuery("SELECT * FROM lines WHERE chatId = ? AND seq > ? AND seq < ? ORDER BY seq DESC LIMIT ?",
             arrayOf(chatId, afterSeq.toString(), beforeSeq.toString(), limit.toString())).use { c -> generateSequence { if (c.moveToNext()) lineOf(c) else null }.toList() }.reversed()
+
+    internal fun newerBoundary(id: String, before: Long, count: Int): Long? =
+        readableDatabase.rawQuery("SELECT seq FROM lines WHERE chatId = ? AND seq >= ? ORDER BY seq LIMIT 1 OFFSET ?",
+            arrayOf(id, before.toString(), count.toString())
+        ).use { if (it.moveToFirst()) it.getLong(0) else null }
 
     fun lastLineSeq(chatId: String): Long =
         readableDatabase.rawQuery("SELECT MAX(seq) FROM lines WHERE chatId = ?", arrayOf(chatId)).use { c -> if (c.moveToNext()) c.getLong(0) else 0L }
@@ -210,6 +221,7 @@ class TeamsDb(context: Context, file: File) : SQLiteOpenHelper(context, file.abs
         replyTo = c.getColumnIndexOrThrow("replyTo").let { i -> if (c.isNull(i)) null else c.getLong(i) },
         mentions = (c.strOrNull("mentions") ?: "").split(',').filter { it.isNotBlank() }, digest = c.strOrNull("digest"),
         taskRef = c.strOrNull("taskRef"), reactions = c.strOrNull("reactions"), level = c.int("level"),
+        workSession = c.strOrNull("workSession"), workMs = c.long("workMs"),
         round = c.getColumnIndexOrThrow("round").let { i -> if (c.isNull(i)) null else c.getLong(i) }, createdAt = c.long("createdAt")
     )
 

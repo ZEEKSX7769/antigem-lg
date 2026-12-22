@@ -16,6 +16,7 @@ type Command struct {
 	Label      string `json:"label"`
 	Started    int64  `json:"started"`
 	Task       string `json:"task,omitempty"`
+	Shell      string `json:"shell,omitempty"`
 	Uncertain  bool   `json:"uncertain,omitempty"`
 	permission string
 }
@@ -98,6 +99,81 @@ func (t *Tracker) Reply(chat, request string, allowed bool) {
 			rows[id] = c
 		}
 	})
+}
+
+// BindShell links a foreground tool to its native shell without marking it detached.
+func (t *Tracker) BindShell(chat, call, shell string) {
+	if shell == "" || call == "" {
+		return
+	}
+	t.edit(chat, func(rows map[string]Command) {
+		c, ok := rows[call]
+		if !ok {
+			return
+		}
+		if call != shell {
+			delete(rows, shell) // restored from a shell list before the call arrived
+		}
+		c.Shell, c.Uncertain = shell, false
+		rows[call] = c
+	})
+}
+
+// Shell exit events carry a server-wide shell ID and no session ID.
+func (t *Tracker) ShellExited(shell string) {
+	if shell == "" {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for chat, rows := range t.active {
+		for id, c := range rows {
+			if c.Shell == shell || c.Task == shell {
+				delete(rows, id)
+				t.notify(chat)
+			}
+		}
+		if len(rows) == 0 {
+			delete(t.active, chat)
+		}
+	}
+}
+
+// RestoreShell runs after subscribing, before consuming queued events. A list
+// has no call ID or foreground flag, so preserve both when previously known.
+func (t *Tracker) RestoreShell(chat, shell, label string, started int64) {
+	if shell == "" || label == "" || started <= 0 {
+		return
+	}
+	t.edit(chat, func(rows map[string]Command) {
+		for id, c := range rows {
+			if c.Shell == shell || c.Task == shell {
+				c.Uncertain = false
+				rows[id] = c
+				return
+			}
+		}
+		if len(label) > 4096 {
+			label = label[:4096] + "…"
+		}
+		rows[shell] = Command{Call: shell, Label: label, Started: started, Shell: shell, Task: shell}
+	})
+}
+
+func (t *Tracker) DropUnconfirmed() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for chat, rows := range t.active {
+		for id, c := range rows {
+			if c.Uncertain {
+				delete(rows, id)
+				t.notify(chat)
+			}
+		}
+		if len(rows) == 0 {
+			delete(t.active, chat)
+		}
+	}
 }
 
 // Detach only a known shell. Other task types, including subagents, have similar events.

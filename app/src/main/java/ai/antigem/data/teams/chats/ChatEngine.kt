@@ -141,7 +141,7 @@ object ChatEngine {
      * @mentions, and moves the round on; a side-chat answer goes back to whoever asked.
      */
     @Synchronized
-    fun onMemberSpoke(chatId: String, m: Member, text: String?, digest: String?, letters: List<Letter>, error: String?) {
+    internal fun onMemberSpoke(chatId: String, m: Member, text: String?, digest: String?, letters: List<Letter>, error: String?, work: TurnWork? = null) {
         val chat = c.db.chat(chatId) ?: return
         val round = rounds[chatId]
         val pass = text != null && ChatRouter.isPass(text)
@@ -156,8 +156,12 @@ object ChatEngine {
                 else -> 1
             }
             val mentions = ChatRouter.mentions(text, c.members.value, c.teams.value).members
-            val seq = c.db.addLine(ChatLine(chatId = chatId, speaker = m.id, text = text, mentions = mentions, digest = digest,
-                level = level, round = round?.userSeq))
+            val line = ChatLine(chatId = chatId, speaker = m.id, text = text, mentions = mentions, digest = digest,
+                level = level, round = round?.userSeq, workSession = work?.sessionId, workMs = work?.duration ?: 0)
+            val seq = c.db.addLine(line)
+            if (work != null && seq > 0) runCatching {
+                c.workStore.write(line.copy(seq = seq), MemberWork.steps(work.replies, archive = true))
+            }.onFailure { android.util.Log.w("TeamChat", "Could not save reply details", it) }
             c.db.putChat(chat.copy(updatedAt = System.currentTimeMillis()))
             ai.antigem.data.teams.attention.TeamNotifier.onLine(chat, m, text, level, seq)
             if (round != null) {

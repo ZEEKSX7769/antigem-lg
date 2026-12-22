@@ -28,6 +28,10 @@ import ai.antigem.domain.model.AgentKind
 import ai.antigem.ui.chat.ChatViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
+import ai.antigem.data.teams.chats.WorkPage
+import exa.language_server_pb.Slice
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -62,6 +66,37 @@ class EngineRunner(private val app: Application, private val scope: CoroutineSco
     )
 
     private val hub by lazy { AgyHubClient() }
+
+    internal suspend fun previewPage(session: TeamSession, cursor: String?, detail: String? = null): WorkPage {
+        val id = session.nativeChatId
+        val (messages, older) = when (session.agent) {
+            AgentKind.CLAUDE -> vm.claudeBackend.previewPage(id, cursor, detail)
+            AgentKind.CODEX -> vm.codexBackend.previewPage(id, cursor, detail)
+            AgentKind.OPENCODE -> vm.openCodeBackend.previewPage(id, cursor, detail)
+            AgentKind.DSH -> vm.dshBackend.previewPage(id, cursor, detail)
+            AgentKind.AGY -> return hubPage(id, cursor)
+            AgentKind.LOCAL -> error("Unsupported Teams agent")
+        }
+        return WorkPage(messages, older?.takeUnless { it == cursor })
+    }
+
+    // A one-shot subscription with both edges closed. Never fall back to the whole trajectory.
+    private suspend fun hubPage(id: String, cursor: String?): WorkPage = withTimeout(15_000L) {
+        suspend fun read(end: Int) = hub.streamAgentStateUpdates(id,
+            stepsPage = Slice((end - 32).coerceAtLeast(0), end.coerceAtLeast(1)),
+            disableRehydration = true, executorPage = Slice(0, 1))
+            .first { it.update?.main_trajectory_update?.steps_update != null }
+            .update!!.main_trajectory_update!!.steps_update!!
+        var end = cursor?.toInt() ?: vm.agyBackend.conversations.value.find { it.id == id }?.stepCount ?: 0
+        var page = read(end)
+        if (cursor == null && page.total_length != end) {
+            end = page.total_length
+            page = read(end)
+        }
+        check(page.steps.size <= 32)
+        val start = (end - 32).coerceAtLeast(0)
+        WorkPage(TrajectoryEngine(toolPreviews = true).ingestStepsDirect(page.steps, id), start.takeIf { it > 0 }?.toString())
+    }
 
     /** Read existing messages without attaching, starting a turn or changing the chat on screen. */
     internal suspend fun historyPages(session: TeamSession, consume: (List<ChatMessage>) -> Boolean) {
@@ -268,18 +303,18 @@ class EngineRunner(private val app: Application, private val scope: CoroutineSco
 
     // ------------------------------------------------------------------ per agent setup
 
-    private fun newClaude() = ClaudeChatBackend(app, scope, ChatSessionStore(), vm.claudePrefs, ClaudeBridgeClient())
+    private fun newClaude() = ClaudeChatBackend(app, scope, ChatSessionStore(), vm.claudePrefs, ClaudeBridgeClient(), toolPreviews = true)
 
     private fun newCodex() = androidCodexBackend(app, scope, ChatSessionStore(), vm.codexPrefs, androidCodexBridgeClient(),
-        rememberChoices = false, skipQuestions = true).also { it.start() }
+        rememberChoices = false, skipQuestions = true, toolPreviews = true).also { it.start() }
 
     private fun newOpenCode() = OpenCodeChatBackend(app, scope, ChatSessionStore(), vm.openCodePrefs, OpenCodeBridgeClient(),
-        rememberChoices = false,
+        rememberChoices = false, toolPreviews = true,
         extraRules = listOf(buildJsonObject { put("action", "question"); put("resource", "*"); put("effect", "deny") })
     ).also { it.start() }
 
     private fun newDsh() = DshChatBackend(app, scope, ChatSessionStore(), vm.dshPrefs, DshBridgeClient(),
-        rememberChoices = false, skipQuestions = true).also { it.start() }
+        rememberChoices = false, skipQuestions = true, toolPreviews = true).also { it.start() }
 
     private fun headersJson() = JsonObject(deviceHeaders.mapValues { JsonPrimitive(it.value) })
 

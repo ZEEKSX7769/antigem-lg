@@ -76,6 +76,7 @@ func (m *Manager) readEvents(address, password string, exited <-chan struct{}, f
 	if resp.StatusCode != http.StatusOK {
 		return false
 	}
+	m.restoreShells(ctx, address, password, exited)
 	rd := bufio.NewReaderSize(resp.Body, 64<<10)
 	var data bytes.Buffer
 	for {
@@ -110,7 +111,41 @@ func (m *Manager) attnEvent(raw []byte, final map[string]string, exited <-chan s
 	}
 	// Results can contain megabytes of output. Only decode their routing fields.
 	switch e.Type {
-	case "session.tool.success", "session.tool.failed", "session.synthetic":
+	case "session.inbox.enqueued":
+		var inbox struct {
+			Session string `json:"sessionID"`
+			Item    struct {
+				Type    string
+				Payload struct {
+					Metadata struct{ Source, ShellID, State string }
+				}
+			}
+		}
+		if json.Unmarshal(e.Data, &inbox) != nil || inbox.Item.Type != "synthetic" {
+			return
+		}
+		meta := inbox.Item.Payload.Metadata
+		if meta.Source == "shell" && meta.ShellID != "" && meta.State != "" && meta.State != "running" {
+			m.mu.Lock()
+			if m.exited == exited {
+				m.commands.Finish(inbox.Session, "", meta.ShellID)
+			}
+			m.mu.Unlock()
+		}
+		return
+	case "shell.exited":
+		var exit struct{ ID string }
+		if json.Unmarshal(e.Data, &exit) == nil && exit.ID != "" {
+			m.mu.Lock()
+			if m.exited == exited {
+				m.recentExits[m.exitIndex] = exit.ID
+				m.exitIndex = (m.exitIndex + 1) % len(m.recentExits)
+				m.commands.ShellExited(exit.ID)
+			}
+			m.mu.Unlock()
+		}
+		return
+	case "session.tool.progress", "session.tool.success", "session.tool.failed", "session.synthetic":
 		var result struct {
 			Session string `json:"sessionID"`
 			ID      string `json:"id"`

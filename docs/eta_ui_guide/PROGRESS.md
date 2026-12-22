@@ -35,6 +35,11 @@
 
 [Alpha onboarding](#2026-12-16--alpha-onboarding) and the [first-launch warning](#2026-12-17--alpha-onboarding--first-launch-warning) are separate changes. Source changes only, awaiting authorized verification.
 
+## 2026-12-22 · 8.8 · Global context variables
+
+- Compared the pinned Eta `ui/components/SettingsTextField.kt` draft and selection handling. AntiGem keeps its Material dialog and uses selection-aware fields for insertion in the title and instructions. The picker reuses the shared Settings switch and variable editor. Draft preview uses the entry formatter and expands script output only after a separate explicit action.
+- Source changes only. Compilation and phone review remain pending, including selection replacement, keyboard focus, nested cancellation and script failures.
+
 ## Phase log
 
 ### 2026-12-22 · Bottom bar colors across pages
@@ -78,6 +83,12 @@ The optional main-window bar uses [Miuix 0.9.5-rc06 navigation materials](https:
 Debug compilation and Settings index generation succeeded. All 43 tests passed across BottomNavigationTest, TabDragTest, SwitcherAppearanceTest, WindowHistoryTest, SettingsNavigationTest and SettingsSearchIndexTest. The six new cases cover saved preferences, Network visibility, page order and mirrored drags.
 
 On a phone, exercise all three styles, Back from Settings, switching with live tabs and terminal sessions, a cancelled drag, RTL, TalkBack, large text, split screen, both keyboard choices, gesture and three-button navigation, the last list item and fixed actions, grid reordering, solid surfaces, private content, and streaming over a wallpaper with glass on and off.
+
+### 2026-12-22 · Phases 4 and 6 · Teams member activity
+
+Compared Mangi-11/Eta [ChatMessageItem](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/ChatMessageItem.kt#L514-L562), [SubagentActivitySheet](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/SubagentActivitySheet.kt#L319-L345) and ConversationPanePanel in the pinned checkout (GPL-3.0). Group bubbles adapt the prompt corners and padding for both sides, with one external sender label and face per short run. The work sheet uses the shared picker at 76% height and expands to a read-only session. AntiGem retains its Material drawer and nests sessions under group rows.
+
+Debug compilation and 61 Teams and drawer unit tests passed. Host SQLite covered 325 messages across 10 windows. Android instrumentation, phone review and memory profiling remain pending.
 
 ### 2026-12-21 · Phase 5 · Slash search
 
@@ -1764,3 +1775,7 @@ Source changes only. Android and bridge compilation and phone review are pending
 Compared the pinned [Eta SettingsScreen](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/SettingsScreen.kt#L418-L445), [AgentModelPicker](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/AgentModelPicker.kt) and [AgentChatBody](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/components/chat/AgentChatBody.kt#L457-L465) by Mangi-11 (GPLv3). AntiGem uses a title-only link and shared checked rows for its two phone-wide choices. Saving a key and activating it are separate actions. The existing picker detail identifies key billing. In key mode, the existing empty-chat and account surfaces suppress Google sign-in. The taller composer and project and agent controls keep their layout.
 
 Source changes only. No build, generated index, tests, installation or device checks. Phone follow-up covers saving without activation, switching and replacing an active key with a single hub process, cold launch, missing or incompatible CLI, rejected keys, model refresh, both windows, and returning to the saved account.
+
+### 2026-12-22 · 8.alpha · Pet preview actions
+
+Compared the grouped appearance choices in Mangi-11’s [Eta 0fbbd4b](https://github.com/Mangi-11/Eta/blob/0fbbd4b0b1a3559815bbc3f2cb830db529775e95/app/src/main/kotlin/io/github/mangi/eta/ui/screens/settings/AppearanceSettingsScreen.kt) (GPLv3). AntiGem uses wrapping action chips under the pet preview, with a separate group for imported states. Each tap starts a fresh local demo and requests the stage even if it has scrolled offscreen. Source changes only. Device review remains pending.
