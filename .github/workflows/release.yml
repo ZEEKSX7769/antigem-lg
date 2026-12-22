@@ -106,9 +106,9 @@ jobs:
           APP_NAME: ${{ steps.version.outputs.app_name }}
         run: |
           chmod +x gradlew scripts/build_all_apks.sh
-          identity=()
-          if [[ -n "$APP_ID" ]]; then identity+=(--app-id "$APP_ID"); fi
-          if [[ -n "$APP_NAME" ]]; then identity+=(--app-name "$APP_NAME"); fi
+          # Fork build: side-by-side 10-byte package ID and name so it installs next to upstream AntiGem
+          # (upstream's release signing key is private, so this fork signs with its own key).
+          identity=(--app-id ai.antiglg --app-name "AntiGem LG")
 
           # All three builds write the same mapping.txt. Save each before starting the next build.
           mapping=app/build/outputs/mapping/release/mapping.txt
