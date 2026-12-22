@@ -57,7 +57,7 @@ object NetcapManager {
     private const val TAG = "Netcap"
     private const val ASSET = "netcap.xz"
     private const val PREFS = "netcap_prefs"
-    /** "<version>/<sha256>" of the downloaded engine in bin/netcap, or "bundled". */
+    /** Last installed archive, used only to decide whether to offer the download in the UI. */
     private const val KEY_INSTALLED = "engine_installed"
     /** Debug builds only: download the engine from this URL instead (testing the download against a local server). */
     private const val KEY_DEV_URL = "dev_engine_url"
@@ -138,12 +138,12 @@ object NetcapManager {
         return job.await()
     }
 
-    /** True when the engine is on the phone (packed into this build, or downloaded for its pinned version). */
+    /** A previous install can start automatically. Always verify the actual file in ensureBinary. */
     fun engineInstalled(context: Context): Boolean {
         init(context)
         if (bundled(appContext)) return true
-        val target = File(LocalEnvironmentManager.getBinDir(appContext), "netcap")
-        return target.canExecute() && appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_INSTALLED, null) == pinned
+        return appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_INSTALLED, null) == pinned &&
+            NetcapBinary(LocalEnvironmentManager.getBinDir(appContext)).hasCandidate()
     }
 
     /** Size of the download, for the settings page. */
@@ -263,25 +263,24 @@ object NetcapManager {
         _state.update { State() }
     }
 
-    /** The engine in bin/netcap: unpacked from this build's assets (after an install or update), else downloaded. */
+    /** Pin the executable itself. Package updates can replace files without changing our preferences. */
     private fun ensureBinary(context: Context): File {
-        val binDir = LocalEnvironmentManager.getBinDir(context).apply { mkdirs() }
-        val target = File(binDir, "netcap")
+        val binary = NetcapBinary(LocalEnvironmentManager.getBinDir(context))
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (!bundled(context)) {
-            if (target.canExecute() && prefs.getString(KEY_INSTALLED, null) == pinned) return target
-            download(context, binDir, target)
-            prefs.edit().putString(KEY_INSTALLED, pinned).apply()
-            return target
+        val packed = bundled(context)
+        val expected = if (packed) {
+            context.assets.open("bin/netcap.sha256").bufferedReader().use { it.readText().trim() }
+        } else BuildConfig.NETCAP_BINARY_SHA256
+        val target = binary.ensure(expected) { tmp ->
+            if (packed) {
+                unpack(context.assets.open("bin/$ASSET"), tmp)
+            } else {
+                // A replaced executable can still have a matching preference. Show download progress and retry.
+                prefs.edit().remove(KEY_INSTALLED).apply()
+                download(context, tmp)
+            }
         }
-        val updated = runCatching {
-            @Suppress("DEPRECATION")
-            context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
-        }.getOrDefault(0L)
-        if (target.exists() && target.canExecute() && prefs.getLong("binary_from", -1L) == updated &&
-            prefs.getString(KEY_INSTALLED, null) == "bundled") return target
-        unpack(context.assets.open("bin/$ASSET"), binDir, target)
-        prefs.edit().putLong("binary_from", updated).putString(KEY_INSTALLED, "bundled").apply()
+        prefs.edit().putString(KEY_INSTALLED, if (packed) "bundled" else pinned).remove("binary_from").apply()
         return target
     }
 
@@ -295,11 +294,11 @@ object NetcapManager {
      * Downloads the pinned engine (BuildConfig.NETCAP_URL, from scripts/netcap_release) and unpacks it only when its
      * SHA-256 is the one this build was made with: the engine holds the CA and sees decrypted traffic.
      */
-    private fun download(context: Context, binDir: File, target: File) {
+    private fun download(context: Context, target: File) {
         val dev = if (BuildConfig.DEBUG) context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_DEV_URL, null) else null
         val url = dev?.takeIf { it.isNotBlank() } ?: BuildConfig.NETCAP_URL
         val total = BuildConfig.NETCAP_SIZE
-        val part = File(binDir, "netcap.xz.part")
+        val part = File.createTempFile("antigem-netcap-", ".xz.part", context.cacheDir)
         _state.update { it.copy(engine = Engine.DOWNLOADING, error = null, downloaded = 0, downloadTotal = total) }
         try {
             val md = java.security.MessageDigest.getInstance("SHA-256")
@@ -331,7 +330,7 @@ object NetcapManager {
             if (sha != BuildConfig.NETCAP_SHA256) {
                 throw DownloadException("the downloaded file is not the engine ${BuildConfig.NETCAP_VERSION} this app was built for (SHA-256 $sha), so it was not used")
             }
-            unpack(part.inputStream(), binDir, target)
+            unpack(part.inputStream(), target)
         } catch (e: DownloadException) {
             throw e
         } catch (e: IOException) {
@@ -341,17 +340,10 @@ object NetcapManager {
         }
     }
 
-    private fun unpack(raw: java.io.InputStream, binDir: File, target: File) {
-        val tmp = File(binDir, "netcap.tmp")
+    private fun unpack(raw: java.io.InputStream, tmp: File) {
         org.tukaani.xz.XZInputStream(java.io.BufferedInputStream(raw, 64 * 1024)).use { input ->
             tmp.outputStream().use { input.copyTo(it) }
         }
-        tmp.setExecutable(true, false)
-        if (!tmp.renameTo(target)) {
-            target.delete()
-            if (!tmp.renameTo(target)) throw IOException("cannot write $target")
-        }
-        target.setExecutable(true, false)
     }
 
     // ---- control channel ----

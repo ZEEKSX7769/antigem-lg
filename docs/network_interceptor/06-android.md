@@ -4,7 +4,8 @@
 
 | File | Job |
 |---|---|
-| `NetcapManager.kt` | unpacks `netcap.xz` into `$PREFIX/bin`, starts, stops and restarts the engine (like `LocalServerManager`), owns the control socket, exposes state |
+| `NetcapManager.kt` | starts, stops and restarts the engine, owns the control socket, exposes state |
+| `NetcapBinary.kt` | checks and installs the executable at `$PREFIX/bin/antigem-netcap` |
 | `NetcapVpnService.kt` | the `VpnService`: builds the tunnel for the chosen apps, hands it to the engine, notification with Stop, `onRevoke` |
 | `NetcapControl.kt` | control-socket messages (protobuf frames), sending the tunnel handle, answering owner lookups |
 | `NetcapCert.kt` | stores the CA key encrypted with the Keystore; export; root install, remove and status |
@@ -94,26 +95,27 @@ Interceptor, so the engine (~7.4 MB xz, ~29 MB unpacked) isn't packed into the n
 (Merging it into `agy_ide_bridge` as a subcommand was measured first: −3.6 MB APK, −12 MB unpacked; the download
 saves all of it for everyone who doesn't use the feature, so the merge was dropped.)
 
-- **Version:** `netcap/release.json` = `{"version": "1.0.0"}` (committed). Bump it when netcap changes.
-- **URL pattern:** `https://github.com/Santoshkurmi/antigem/releases/download/netcap-v<version>/netcap-<version>-android-<arch>.xz`,
+- **Version:** The committed `version` in `netcap/release.json` changes when netcap changes.
+- **URL pattern:** `https://github.com/antigem/antigem/releases/download/netcap-v<version>/netcap-<version>-android-<arch>.xz`,
   `arch` = `arm64` (phone APKs) or `amd64` (x86_64 APK). Its own release tag, not an app release (`--latest=false`).
 - **Releases are automatic:** the app's release workflow runs `scripts/netcap_release/netcap_release.sh ci` before
   building the APKs. When `netcap-v<version>` doesn't exist it builds both files (`-trimpath -buildvcs=false`) and
   publishes them; when it exists it downloads them (never rebuilt, so older apps keep the files they pin) and builds
   arm64 again: a different file means netcap (code, dependencies or Go version) changed without a version bump, and
-  the release stops with "bump version". Then it writes the files' SHA-256 and size into the workspace's
-  `release.json` (`"assets": {"arm64": {…}, "amd64": {…}}`, not committed), which Gradle puts into
-  `BuildConfig.NETCAP_VERSION / NETCAP_URL / NETCAP_SHA256 / NETCAP_SIZE` for the APK's CPU. A build that downloads
-  the engine fails (`checkNetcapPin`) without that hash; locally `netcap_release.sh pin` fetches the published files'
-  hashes, `build` + `pin --local` uses your own build.
-- **App:** `NetcapManager.ensureBinary` downloads to `bin/netcap.xz.part`, refuses it unless the SHA-256 matches (the
-  engine holds the CA and sees decrypted traffic), unpacks to `bin/netcap` (on the terminal's PATH, so `netcap hook`
-  works there) and remembers `<version>/<sha256>` (prefs `engine_installed`); a different pin after an app update
-  downloads again. It happens on the first use: an agent's `network_mcp` call (waits up to 45 s, then says "still
-  downloading"; the download goes on), Start capture (before the VPN starts), or the Download button on Settings →
-  Network Interceptor, which shows the size and progress. Opening the page alone downloads nothing.
-- **Debug builds** pack a fresh build of `../netcap` as `bin/netcap.xz` (a per-variant generated asset,
-  `NetcapAssetTask`); the app uses it when present. `-Pnetcap=download` leaves it out (to test the download; the
+  the release stops with "bump version". The workflow writes the archive size and both SHA-256 hashes into the
+  workspace's `release.json` under `assets` for each CPU. Gradle requires `sha256` and `binarySha256` for download
+  builds and puts them into `BuildConfig.NETCAP_SHA256` and `NETCAP_BINARY_SHA256`. Locally, `netcap_release.sh pin`
+  uses the published files and `build` followed by `pin --local` uses your own build.
+- **Engine startup.** `NetcapBinary` checks the executable against the APK's hash before each launch. The old
+  `bin/netcap` path also belongs to Termux's `libcap-ng`, whose command rejects `serve`. A matching legacy engine
+  is copied to `bin/antigem-netcap` without changing the old path. Otherwise AntiGem uses the bundled engine or
+  downloads the pinned archive, verifies it before extraction and checks the executable before renaming it into place.
+  A failed update leaves the previous executable in place.
+- **When updates run.** Settings → Network Interceptor offers Download when the release pin changes. An engine
+  start requested by a tool or capture also handles updates. The saved `engine_installed` value is a UI hint.
+  If an installed file was replaced, starting the engine can trigger a repair even with the same pin.
+- **Debug builds** pack `bin/netcap.xz` and the executable's hash in `bin/netcap.sha256` via `NetcapAssetTask`.
+  `-Pnetcap=download` leaves them out (to test the download; the
   debug-only pref `dev_engine_url` in `netcap_prefs` points the download at a local file server), `-Pnetcap=bundle`
   packs it into a release build. The engine always runs on the Android side, not inside the chroot.
 - The command line lives in `netcap/cli` (`Run(args)`); `netcap/cmd/netcap` is the thin PC/Android binary.

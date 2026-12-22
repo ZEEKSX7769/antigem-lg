@@ -2,6 +2,7 @@ import ai.antigem.build.ReleaseConfig
 import ai.antigem.build.StrictJson
 import ai.antigem.guide.GuideWriter
 import com.android.build.api.variant.ResValue
+import java.security.MessageDigest
 
 // The highest version_code determines the build, the bridge version and the release assets.
 // ReleaseConfig validates the current file. CheckVersionJsonTask also checks its history.
@@ -63,6 +64,7 @@ val netcapArch = if (isX86) "amd64" else "arm64"
 // the pinned file of this APK's CPU: only builds that download the engine need it (checkNetcapPin)
 val netcapAsset = (netcapPin["assets"] as? Map<*, *>)?.get(netcapArch) as? Map<*, *>
 val netcapSha256 = netcapAsset?.get("sha256") as? String
+val netcapBinarySha256 = netcapAsset?.get("binarySha256") as? String
 val netcapSize = (netcapAsset?.get("size") as? Number)?.toLong() ?: 0L
 val netcapUrl = "https://github.com/antigem/antigem/releases/download/netcap-v$netcapVersion/netcap-$netcapVersion-android-$netcapArch.xz"
 
@@ -97,6 +99,7 @@ android {
         buildConfigField("String", "NETCAP_VERSION", "\"$netcapVersion\"")
         buildConfigField("String", "NETCAP_URL", "\"$netcapUrl\"")
         buildConfigField("String", "NETCAP_SHA256", "\"${netcapSha256 ?: ""}\"")
+        buildConfigField("String", "NETCAP_BINARY_SHA256", "\"${netcapBinarySha256 ?: ""}\"")
         buildConfigField("long", "NETCAP_SIZE", "${netcapSize}L")
         buildConfigField("boolean", "IS_BETA", "$isBetaBuild")
         buildConfigField("boolean", "IS_ALPHA", "$isAlphaBuild")
@@ -418,8 +421,8 @@ val buildNetcap = tasks.register<Exec>("buildNetcap") {
 
 // A build that downloads the engine must pin the published file's SHA-256 (an APK without it could never get one).
 val checkNetcapPin = tasks.register("checkNetcapPin") {
-  val missing = netcapSha256 == null
-  val message = "netcap/release.json has no SHA-256 for the $netcapArch engine $netcapVersion, which this build downloads: " +
+  val missing = listOf(netcapSha256, netcapBinarySha256).any { it == null || !it.matches(Regex("[0-9a-f]{64}")) }
+  val message = "netcap/release.json needs archive and executable SHA-256 hashes for the $netcapArch engine $netcapVersion: " +
     "the release workflow writes it (scripts/netcap_release/netcap_release.sh ci); for a local build run " +
     "`bash scripts/netcap_release/netcap_release.sh pin`, or build with -Pnetcap=bundle"
   doFirst { if (missing) throw GradleException(message) }
@@ -563,6 +566,9 @@ abstract class NetcapAssetTask : DefaultTask() {
             .redirectError(ProcessBuilder.Redirect.INHERIT)
             .start()
         if (xz.waitFor() != 0) throw GradleException("xz failed to compress ${rawEngine.get().asFile}")
+        val digest = MessageDigest.getInstance("SHA-256")
+        rawEngine.get().asFile.forEachBlock(64 * 1024) { bytes, size -> digest.update(bytes, 0, size) }
+        File(bin, "netcap.sha256").writeText(digest.digest().joinToString("") { "%02x".format(it) })
     }
 }
 
