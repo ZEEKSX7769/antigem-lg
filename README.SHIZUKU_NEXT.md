@@ -23,7 +23,19 @@ A local copy of the target APK is kept at
 
 ## What this build changes
 
-1. **`app/src/main/java/ai/antigem/data/adb/ShizukuShell.kt`**
+1. **Bundled Shizuku-Next `v14.0.44-next` APK**
+   - `app/src/main/assets/shizuku/shizuku-v14.0.44-next.apk` (SHA-256
+     `aa878ddae689c1b2417e1d6b13432ffa073b09df381b5baa5f42aca04d80d065`) is packaged inside AntiGem.
+   - `ShizukuShell.openShizuku()` opens Android's package installer for the bundled APK when
+     Shizuku is missing, or when an installed Shizuku-Next build is older than `v14.0.44-next`.
+   - `ShizukuShell.bundledApkFile()` copies the asset to `filesDir/shizuku/` (shareable via
+     AntiGem's existing `FileProvider` authority `${applicationId}.fileprovider`), verifies the
+     SHA-256, and `ShizukuShell.installBundled()` launches the system installer (or opens
+     *Install unknown apps* for AntiGem first when needed).
+   - No new Android permission is needed: `REQUEST_INSTALL_PACKAGES` and the FileProvider are already
+     declared in `AndroidManifest.xml` / `res/xml/file_paths.xml` (`<files-path>` covers `filesDir`).
+
+2. **`app/src/main/java/ai/antigem/data/adb/ShizukuShell.kt`**
    - Pins the Shizuku-Next compatibility floor (`NEXT_VERSION_NAME = "14.0.44-next"`, `NEXT_VERSION_CODE = 2304`).
    - Reads the installed app's `versionName` / `versionCode` and exposes `isNext`, `nextSupported`,
      `versionName`, `versionCode` and `displayLabel` on `Status`.
@@ -32,7 +44,12 @@ A local copy of the target APK is kept at
      (e.g. root managers such as FolkPatch) keep working as before.
    - `DOWNLOAD_URL` points to the Shizuku-Next release tag.
 
-2. **`app/src/main/java/ai/antigem/ui/vscreen/VScreenScreen.kt`**
+3. **`app/src/main/java/ai/antigem/ui/settings/AdbConnectScreen.kt`** and **`assets/i18n/en.json`**
+   - Settings → ADB Connect → Shizuku shows "Shizuku-Next needs an update" with an
+     **Install bundled Shizuku-Next 14.0.44-next** button when the installed `-next` build is older
+     than `2304`; the existing "Get Shizuku" button installs the bundled APK when none is installed.
+
+4. **`app/src/main/java/ai/antigem/ui/vscreen/VScreenScreen.kt`**
    - Rebuilds the virtual-screen phone-control preview with the upstream Eta **Liquid Glass**
      primitives (`rememberPane`, `capturePage`, `LocalChatPage`, `uiSurfacePanel`), matching
      Apple's iOS 26 Liquid Glass look: floating frosted top bar with AI-activity pill, rounded

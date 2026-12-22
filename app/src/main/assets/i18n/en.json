@@ -6364,6 +6364,8 @@
     "settings.adbConnect.startItInTheShizukuApp": "Start it in the Shizuku app",
     "settings.adbConnect.shizukuTooOld": "Shizuku too old",
     "settings.adbConnect.updateShizukuV11OrNewer": "Update Shizuku (v11 or newer)",
+    "settings.adbConnect.shizukuNextOld": "Shizuku-Next needs an update",
+    "settings.adbConnect.updateBundledShizukuNext": "Install bundled Shizuku-Next 14.0.44-next",
     "settings.adbConnect.permissionNeeded": "Permission needed",
     "settings.adbConnect.allowAntigemBelow": "Allow AntiGem below",
     "settings.adbConnect.commandsRunAsUserlabelShizukuVersion": "Commands run as {userLabel} (Shizuku {version})",

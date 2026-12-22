@@ -438,6 +438,7 @@ private fun ShizukuSection(cardBg: Color, cardBorder: BorderStroke) {
         status.appOff -> Quad(Icons.Outlined.PowerSettingsNew, Amber, L.settings.adbConnect.shizukuAppOff, L.settings.adbConnect.shizukuAppOffHint)
         !status.running -> Quad(Icons.Outlined.PowerSettingsNew, Amber, L.settings.adbConnect.shizukuNotRunning, L.settings.adbConnect.startItInTheShizukuApp)
         status.tooOld -> Quad(Icons.Outlined.ErrorOutline, MaterialTheme.colorScheme.error, L.settings.adbConnect.shizukuTooOld, L.settings.adbConnect.updateShizukuV11OrNewer)
+        status.isNext && !status.nextSupported -> Quad(Icons.Outlined.ErrorOutline, MaterialTheme.colorScheme.error, L.settings.adbConnect.shizukuNextOld, L.settings.adbConnect.updateBundledShizukuNext)
         !status.granted -> Quad(Icons.Outlined.Lock, Amber, L.settings.adbConnect.permissionNeeded, L.settings.adbConnect.allowAntigemBelow)
         else -> Quad(Icons.Outlined.PhonelinkSetup, QuotaGreen, L.common.ready, L.settings.adbConnect.commandsRunAsUserlabelShizukuVersion(status.userLabel, status.version))
     }
@@ -452,8 +453,9 @@ private fun ShizukuSection(cardBg: Color, cardBorder: BorderStroke) {
         StepCard(1, L.settings.adbConnect.installShizuku, badge, cardBg, cardBorder) {
             Hint(L.settings.adbConnect.shizukuIsAFreeAppThat)
             if (serviceWithoutApp) Hint(L.settings.adbConnect.shizukuServiceWithoutApp)
-            else if (!status.installed) Button(onClick = { ShizukuShell.openShizuku(context) }) {
-                Icon(Icons.Outlined.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(L.settings.adbConnect.getShizuku)
+            else if (!status.installed || (status.isNext && !status.nextSupported)) Button(onClick = { ShizukuShell.openShizuku(context) }) {
+                Icon(Icons.Outlined.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                Text(if (!status.installed) L.settings.adbConnect.getShizuku else L.settings.adbConnect.updateBundledShizukuNext)
             }
         }
     }

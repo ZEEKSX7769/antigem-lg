@@ -9,8 +9,10 @@ import android.net.Uri
 import android.os.IBinder
 import android.os.Parcel
 import android.os.ParcelFileDescriptor
+import android.provider.Settings
 import android.util.Log
 import ai.antigem.BuildConfig
+import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,8 +23,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
+import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.security.MessageDigest
 import kotlin.coroutines.resume
 
 /**
@@ -43,6 +47,11 @@ object ShizukuShell {
     const val NEXT_RELEASE_URL = "https://github.com/rushiranpise/Shizuku-Next/releases/tag/v14.0.44-next"
     const val NEXT_APK_URL = "https://github.com/rushiranpise/Shizuku-Next/releases/download/v14.0.44-next/shizuku-v14.0.44-next.apk"
     const val DOWNLOAD_URL = NEXT_RELEASE_URL
+
+    /** Bundled Shizuku-Next v14.0.44-next APK: asset path inside the APK and its SHA-256. */
+    const val BUNDLED_ASSET = "shizuku/shizuku-v14.0.44-next.apk"
+    const val BUNDLED_APK_NAME = "shizuku-v14.0.44-next.apk"
+    const val BUNDLED_SHA256 = "aa878ddae689c1b2417e1d6b13432ffa073b09df381b5baa5f42aca04d80d065"
 
     data class Status(
         /** The Shizuku app is installed. Not needed when another app (e.g. FolkPatch) runs a Shizuku service. */
@@ -174,14 +183,76 @@ object ShizukuShell {
             .onFailure { Log.w(TAG, "requestPermission: ${it.message}") }.getOrDefault(false)
     }
 
-    /** Opens the Shizuku app; its App info when it is turned off (to turn it on), its download page when it isn't installed. */
+    /**
+     * Opens the Shizuku-Next app; its App info when it is turned off (to turn it on). When the app is missing, or an
+     * installed Shizuku-Next build is older than v14.0.44-next, opens Android's installer for the bundled
+     * `shizuku-v14.0.44-next.apk` (falling back to the download page if the asset is absent).
+     */
     fun openShizuku(context: Context) {
-        val intent = when (appState(context)) {
+        refresh()
+        val state = appState(context)
+        val s = _status.value
+        val needsBundled = state == AppState.MISSING || (state == AppState.ON && s.isNext && !s.nextSupported)
+        if (needsBundled && installBundled(context)) return
+        val intent = when (state) {
             AppState.ON -> context.packageManager.getLaunchIntentForPackage(PACKAGE)
-            AppState.OFF -> Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", PACKAGE, null))
+            AppState.OFF -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", PACKAGE, null))
             AppState.MISSING -> null
         } ?: Intent(Intent.ACTION_VIEW, Uri.parse(DOWNLOAD_URL))
         runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    /** True when the bundled Shizuku-Next v14.0.44-next APK is packaged in this build. */
+    fun hasBundledApk(context: Context = appContext): Boolean =
+        runCatching { context.assets.open(BUNDLED_ASSET).close(); true }.getOrDefault(false)
+
+    private fun sha256(file: File): String =
+        MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+
+    /**
+     * Copies the bundled Shizuku-Next APK into filesDir (shareable through AntiGem's FileProvider) and returns it,
+     * verifying SHA-256; null when the asset is missing or corrupt.
+     */
+    fun bundledApkFile(context: Context = appContext): File? {
+        if (!hasBundledApk(context)) return null
+        val dir = File(context.filesDir, "shizuku").apply { mkdirs() }
+        val out = File(dir, BUNDLED_APK_NAME)
+        if (out.isFile && out.length() > 0 && runCatching { sha256(out) }.getOrNull() == BUNDLED_SHA256) return out
+        val tmp = File(dir, "$BUNDLED_APK_NAME.tmp")
+        return runCatching {
+            context.assets.open(BUNDLED_ASSET).use { input ->
+                tmp.outputStream().use { output -> input.copyTo(output) }
+            }
+            if (sha256(tmp) != BUNDLED_SHA256) { tmp.delete(); return null }
+            if (out.exists()) out.delete()
+            if (!tmp.renameTo(out)) { tmp.copyTo(out, overwrite = true); tmp.delete() }
+            out
+        }.onFailure { Log.w(TAG, "bundledApkFile: ${it.message}") }.getOrNull()
+    }
+
+    /**
+     * Opens Android's package installer for the bundled Shizuku-Next v14.0.44-next APK. When AntiGem may not install
+     * unknown apps yet, opens that system setting first so the user can allow it and tap again.
+     */
+    fun installBundled(context: Context = appContext): Boolean {
+        val apk = bundledApkFile(context) ?: return false
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()) {
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            return true
+        }
+        return runCatching {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
+            val intent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            true
+        }.onFailure { Log.w(TAG, "installBundled: ${it.message}") }.getOrDefault(false)
     }
 
     /** Why commands can't run through Shizuku now, or null when they can. */
