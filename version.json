@@ -45,19 +45,12 @@
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 174,
-    "version_name": "3.0.0-beta.3",
+    "version_code": 175,
+    "version_name": "3.0.0-beta.4",
     "changelog": [
-      "Follow Teams members’ tool calls, thinking and elapsed time live. Group chats now show avatars and group messages by sender",
-      "Expand a member’s sessions in the sidebar to browse them in read-only mode, or review the work behind a reply. Long histories now load in pages to reduce memory use",
-      "Pick or create variables directly in the context editor, get suggestions as you type and preview your draft",
-      "Preview pet actions with buttons that stay visible",
-      "Fixed missing live replies and flickering in Antigravity chats when loading conversation history",
-      "Antigravity and Codex commands now stay visible when they move to the background. You can also stop detached Antigravity tasks",
-      "OpenCode now restores active shells after reconnecting, tracks when they exit and lets you stop individual shells",
-      "Fixed plain web links picking up adjacent Chinese, Japanese or Korean text, trailing punctuation and Markdown formatting",
-      "Fixed a chat crash caused by empty inline LaTeX expressions",
-      "The Antigravity custom provider option is temporarily hidden from Settings, search and the built-in guide"
+      "Added a customizable bottom navigation bar. Pin and reorder your favorite pages in Settings → Chat & navigation → Bottom navigation",
+      "Fixed a database version mismatch that could prevent Teams from opening after an update. Your existing chats and team data are preserved",
+      "Network Interceptor now checks its engine at startup and automatically repairs it if a terminal package update replaced it"
     ]
   },
   "alpha": {
