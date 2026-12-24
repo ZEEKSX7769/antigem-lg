@@ -90,8 +90,12 @@ internal fun SettingsDirectory(
             link(TERMINAL_CONNECTION, Icons.Outlined.Terminal)
         ))
         DEVICE_TOOLS -> listOf(
-            L.settings.setup.usePhone to listOf(link(ADB_CONNECT, Icons.Outlined.PhonelinkSetup),
-                link(ANDROID_AUTOMATION, Icons.Outlined.TouchApp)),
+            L.settings.setup.usePhone to listOf(
+                link(ADB_CONNECT, Icons.Outlined.PhonelinkSetup),
+                link(SHIZUKU_NEXT, Icons.Outlined.Security),
+                link(ANDROID_AUTOMATION, Icons.Outlined.TouchApp),
+                link(VPN, Icons.Outlined.Lock)
+            ),
             L.settings.setup.development to buildList {
                 add(link(REA, Icons.Outlined.BugReport))
                 if (access.allows(ANDROID_DEV)) add(link(ANDROID_DEV, Icons.Outlined.Android))

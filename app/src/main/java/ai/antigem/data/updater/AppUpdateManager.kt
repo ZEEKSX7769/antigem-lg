@@ -1,12 +1,20 @@
 package ai.antigem.data.updater
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
+import ai.antigem.R
 import ai.antigem.BuildConfig
 import ai.antigem.data.local.StorageSpace
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +27,9 @@ import java.util.concurrent.TimeUnit
 import ai.antigem.i18n.L
 
 private const val TAG = "AppUpdateManager"
-private const val DEFAULT_VERSION_URL = "https://raw.githubusercontent.com/antigem/antigem/main/version.json"
+private const val DOWNLOAD_CHANNEL_ID = "app_update_download"
+private const val DOWNLOAD_NOTIFICATION_ID = 7302
+private const val DEFAULT_VERSION_URL = "https://raw.githubusercontent.com/ZEEKSX7769/antigem-lg/main/version.json"
 // the updater's prefs (UpdateCheckWorker keeps its "last notified" version there too)
 private const val UPDATE_PREFS = "app_update_prefs"
 // the version_code beta updates were turned on at (on a beta build: the beta's own, kept up to date by offNoticeDue)
@@ -204,7 +214,7 @@ class AppUpdateManager(private val context: Context) {
     }
 
     private fun apkUrl(versionName: String, suffix: String) =
-        "https://github.com/antigem/antigem/releases/download/v$versionName/AntiGem-v$versionName$suffix.apk"
+        "https://github.com/ZEEKSX7769/antigem-lg/releases/download/v$versionName/AntiGem-v$versionName$suffix.apk"
 
     /** Whether the release file is on GitHub (a release is published before CI has uploaded its APKs). */
     private fun isPublished(url: String): Boolean = try {
@@ -248,14 +258,19 @@ class AppUpdateManager(private val context: Context) {
     }
 
     /**
-     * Downloads the APK file to cache directory with live progress updates.
+     * Downloads the APK file to cache directory with live progress updates and a progress notification.
      */
     suspend fun downloadApk(
         downloadUrl: String,
         onProgress: (Float, Long, Long) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
+        val appName = appLabel()
         var targetFile: File? = null
+        var notified = false
         try {
+            notifyDownloadPreparing(appName)
+            notified = true
+
             val request = Request.Builder()
                 .url(downloadUrl)
                 .header("User-Agent", "antiGem-Updater/${BuildConfig.VERSION_NAME}")
@@ -264,10 +279,16 @@ class AppUpdateManager(private val context: Context) {
             val response = httpClient.newCall(request).execute()
             if (!response.isSuccessful) {
                 response.close()
-                return@withContext Result.failure(Exception("Download failed: HTTP ${response.code}"))
+                val message = "Download failed: HTTP ${response.code}"
+                notifyDownloadFailed(appName, message)
+                return@withContext Result.failure(Exception(message))
             }
 
-            val body = response.body ?: return@withContext Result.failure(Exception("Empty download body"))
+            val body = response.body ?: run {
+                val message = "Empty download body"
+                notifyDownloadFailed(appName, message)
+                return@withContext Result.failure(Exception(message))
+            }
             val totalBytes = body.contentLength()
 
             // private cache, not externalCacheDir: on Android 10 and older other apps could swap the file there before
@@ -277,12 +298,15 @@ class AppUpdateManager(private val context: Context) {
             if (totalBytes > 0) {
                 StorageSpace.shortage(targetDir, totalBytes * 2 + StorageSpace.MARGIN_BYTES, L.updater.appUpdateManager.theUpdate)?.let {
                     response.close()
+                    notifyDownloadFailed(appName, it)
                     return@withContext Result.failure(Exception(it))
                 }
             }
             val apkFile = File(targetDir, "antiGem_update_${System.currentTimeMillis()}.apk")
             targetFile = apkFile
 
+            var lastPercent = -1
+            var lastNotifyAt = 0L
             body.byteStream().use { input ->
                 apkFile.outputStream().use { output ->
                     val buffer = ByteArray(32 * 1024)
@@ -298,6 +322,20 @@ class AppUpdateManager(private val context: Context) {
                         } else {
                             0f
                         }
+                        val percent = if (totalBytes > 0) {
+                            ((downloadedBytes * 100) / totalBytes).toInt().coerceIn(0, 100)
+                        } else 0
+                        val now = System.currentTimeMillis()
+                        if (totalBytes > 0) {
+                            if (percent != lastPercent && (now - lastNotifyAt >= 200 || downloadedBytes >= totalBytes)) {
+                                lastPercent = percent
+                                lastNotifyAt = now
+                                notifyDownloadProgress(appName, percent, downloadedBytes, totalBytes)
+                            }
+                        } else if (now - lastNotifyAt >= 500) {
+                            lastNotifyAt = now
+                            notifyDownloadProgress(appName, 0, downloadedBytes, 0)
+                        }
                         withContext(Dispatchers.Main) {
                             onProgress(progress, downloadedBytes, totalBytes)
                         }
@@ -305,16 +343,131 @@ class AppUpdateManager(private val context: Context) {
                     output.flush()
                 }
             }
-
+            response.close()
+            notifyDownloadComplete(appName)
             Result.success(apkFile)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            if (notified) cancelDownloadNotification()
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Download APK error: ${e.message}", e)
             if (StorageSpace.isOutOfSpace(e)) {
                 targetFile?.delete()
-                return@withContext Result.failure(Exception(StorageSpace.outOfSpaceMessage(L.updater.appUpdateManager.theUpdate)))
+                val message = StorageSpace.outOfSpaceMessage(L.updater.appUpdateManager.theUpdate)
+                notifyDownloadFailed(appName, message)
+                return@withContext Result.failure(Exception(message))
             }
+            targetFile?.delete()
+            notifyDownloadFailed(appName, e.message ?: e.javaClass.simpleName)
             Result.failure(e)
         }
+    }
+
+    // ---------------- download progress notification ----------------
+
+    private fun appLabel(): String = runCatching {
+        context.applicationInfo.loadLabel(context.packageManager).toString()
+    }.getOrDefault("AntiGem")
+
+    private fun notificationsEnabled(): Boolean =
+        runCatching { NotificationManagerCompat.from(context).areNotificationsEnabled() }.getOrDefault(false)
+
+    private fun ensureDownloadChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching {
+                val nm = context.getSystemService(NotificationManager::class.java)
+                if (nm != null && nm.getNotificationChannel(DOWNLOAD_CHANNEL_ID) == null) {
+                    nm.createNotificationChannel(NotificationChannel(
+                        DOWNLOAD_CHANNEL_ID,
+                        L.updater.downloadProgress.channelName,
+                        NotificationManager.IMPORTANCE_LOW
+                    ).apply {
+                        description = L.updater.downloadProgress.channelDescription
+                    })
+                }
+            }
+        }
+    }
+
+    private fun downloadContentIntent(): PendingIntent? {
+        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP) ?: return null
+        return PendingIntent.getActivity(context, 0, launch,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    private fun downloadBuilder(appName: String, title: String, text: String): NotificationCompat.Builder {
+        ensureDownloadChannel()
+        return NotificationCompat.Builder(context, DOWNLOAD_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notif_antigem)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(downloadContentIntent())
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOnlyAlertOnce(true)
+    }
+
+    private fun postDownloadNotification(notification: android.app.Notification) {
+        if (!notificationsEnabled()) return
+        try {
+            NotificationManagerCompat.from(context).notify(DOWNLOAD_NOTIFICATION_ID, notification)
+        } catch (_: SecurityException) {
+        }
+    }
+
+    private fun mbText(bytes: Long): String = "%.1f".format(bytes / 1_000_000.0)
+
+    private fun notifyDownloadPreparing(appName: String) {
+        if (!notificationsEnabled()) return
+        postDownloadNotification(
+            downloadBuilder(appName, L.updater.downloadProgress.title(appName), L.updater.downloadProgress.preparing)
+                .setOngoing(true)
+                .setProgress(0, 0, true)
+                .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+                .build()
+        )
+    }
+
+    private fun notifyDownloadProgress(appName: String, percent: Int, downloaded: Long, total: Long) {
+        if (!notificationsEnabled()) return
+        val text = if (total > 0) {
+            L.updater.downloadProgress.text(percent, mbText(downloaded), mbText(total))
+        } else {
+            L.updater.downloadProgress.unknownSize(mbText(downloaded))
+        }
+        val builder = downloadBuilder(appName, L.updater.downloadProgress.title(appName), text)
+            .setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+        if (total > 0) builder.setProgress(100, percent, false)
+        else builder.setProgress(0, 0, true)
+        postDownloadNotification(builder.build())
+    }
+
+    private fun notifyDownloadComplete(appName: String) {
+        if (!notificationsEnabled()) return
+        postDownloadNotification(
+            downloadBuilder(appName, L.updater.downloadProgress.completeTitle(appName), L.updater.downloadProgress.completeText)
+                .setOngoing(false)
+                .setAutoCancel(true)
+                .setProgress(0, 0, false)
+                .build()
+        )
+    }
+
+    private fun notifyDownloadFailed(appName: String, message: String) {
+        if (!notificationsEnabled()) return
+        postDownloadNotification(
+            downloadBuilder(appName, L.updater.downloadProgress.failedTitle(appName), L.updater.downloadProgress.failedText(message))
+                .setOngoing(false)
+                .setAutoCancel(true)
+                .setProgress(0, 0, false)
+                .build()
+        )
+    }
+
+    private fun cancelDownloadNotification() {
+        runCatching { NotificationManagerCompat.from(context).cancel(DOWNLOAD_NOTIFICATION_ID) }
     }
 
     /**
@@ -329,6 +482,7 @@ class AppUpdateManager(private val context: Context) {
                 setDataAndType(apkUri, "application/vnd.android.package-archive")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                clipData = ClipData.newRawUri("AntiGem update", apkUri)
             }
 
             // Android 8.0+ Unknown sources permission check
@@ -343,7 +497,35 @@ class AppUpdateManager(private val context: Context) {
                 }
             }
 
-            context.startActivity(intent)
+            val pm = context.packageManager
+            val grant = Intent.FLAG_GRANT_READ_URI_PERMISSION
+            val installers = buildSet {
+                addAll(listOf(
+                    "com.android.packageinstaller",
+                    "com.google.android.packageinstaller",
+                    "com.miui.packageinstaller",
+                    "com.lbe.security.miui",
+                    "com.miui.securitycenter",
+                    "com.android.systemui"
+                ))
+                runCatching { pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY) }
+                    .getOrDefault(emptyList()).forEach { add(it.activityInfo.packageName) }
+            }
+            for (pkg in installers) {
+                if (pkg == context.packageName) continue
+                runCatching { context.grantUriPermission(pkg, apkUri, grant) }
+            }
+            try {
+                context.startActivity(intent)
+            } catch (_: android.content.ActivityNotFoundException) {
+                val fallback = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+                    setDataAndType(apkUri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    clipData = ClipData.newRawUri("AntiGem update", apkUri)
+                }
+                context.startActivity(fallback)
+            }
             true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to launch package installer: ${e.message}", e)

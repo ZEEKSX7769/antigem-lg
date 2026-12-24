@@ -59,6 +59,28 @@ A local copy of the target APK is kept at
    - Apps sheet uses a 28 dp Apple-style rounded top and tinted glass card.
    - All existing actions, strings (`L.vscreen.*`), accessibility labels and safety checks are preserved.
 
+5. **Settings → Device tools → Shizuku-Next** (`ui/settings/ShizukuNextSettingsScreen.kt`)
+   - Standalone section with status (installed/bundled version, service, AntiGem permission, shell user and API
+     level), **Install bundled Shizuku-Next**, **Open Shizuku-Next**, **Allow AntiGem**, an `id` shell test, release
+     link and how-it-works notes. Every row is tagged `SettingsSection.SHIZUKU_NEXT` for Settings search.
+   - `ShizukuShell` now copies the bundled asset off the main thread, verifies its SHA-256, exposes
+     `InstallOutcome` (installer opened, unknown-sources setting opened, missing/corrupt APK, app/info opened, or a
+     failure message), grants the content URI to resolved installers plus MIUI's installer packages, and falls back
+     to `ACTION_INSTALL_PACKAGE`.
+
+6. **Settings → Device tools → VPN** (`ui/settings/VpnSettingsScreen.kt`)
+   - Starts/stops the built-in `NetcapVpnService` tunnel for selected apps without root. Shows the engine state and
+     download progress, reuses the Network Interceptor app picker, certificate warning dialog and certificate
+     section, and turns the Network Interceptor engine on before starting. Every row is search-tagged
+     `SettingsSection.VPN`.
+
+7. **App update download notification** (`data/updater/AppUpdateManager.kt`)
+   - `downloadApk` posts an ongoing low-importance notification (`app_update_download`, id 7302) showing the app
+     label resolved from the package manager, percentage, downloaded and total size, forked over time; it updates to
+     a completion or failure notification. Notification permission and `SecurityException` are guarded.
+   - `DEFAULT_VERSION_URL`, APK download URLs and GitHub links in About and the updater now point at
+     `ZEEKSX7769/antigem-lg`.
+
 ## Design references
 
 - `docs/eta_ui_guide/PROGRESS.md` and `02-glass-and-interactions.md` (upstream Eta Liquid Glass plan)
@@ -67,6 +89,5 @@ A local copy of the target APK is kept at
 
 ## Verification status
 
-Sources were checked and edited; **no Gradle build, lint, install or emulator run was performed**,
-in accordance with upstream `AGENTS.md` (verification requires an explicit request in the prompt).
-Ask before building or installing on the phone.
+Sources are edited in the fork; release builds and installs are performed through GitHub Actions
+(`.github/workflows/release.yml`) and verified on the phone as requested. A local Gradle build is not run.

@@ -514,7 +514,7 @@ internal fun NetcapSettingsScreen(cardBg: Color, cardBorder: BorderStroke) {
 
 /** Only the picker enumerates packages. Cancel discards its draft, including hidden system apps. */
 @Composable
-private fun CaptureApps(selected: List<String>, onDismiss: () -> Unit, apply: (List<String>) -> Unit) {
+internal fun CaptureApps(selected: List<String>, onDismiss: () -> Unit, apply: (List<String>) -> Unit) {
     val context = LocalContext.current
     val draft = rememberSetupChoices(*selected.toTypedArray())
     var query by rememberSaveable { mutableStateOf("") }

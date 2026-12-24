@@ -423,6 +423,7 @@ private fun AdbSection(cardBg: Color, cardBorder: BorderStroke) {
 @Composable
 private fun ShizukuSection(cardBg: Color, cardBorder: BorderStroke) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val status by ShizukuShell.status.collectAsState()
     // Shizuku can be started, stopped or allowed while the user is away in its app
     if (setupForeground()) LaunchedEffect(Unit) {
@@ -453,7 +454,7 @@ private fun ShizukuSection(cardBg: Color, cardBorder: BorderStroke) {
         StepCard(1, L.settings.adbConnect.installShizuku, badge, cardBg, cardBorder) {
             Hint(L.settings.adbConnect.shizukuIsAFreeAppThat)
             if (serviceWithoutApp) Hint(L.settings.adbConnect.shizukuServiceWithoutApp)
-            else if (!status.installed || (status.isNext && !status.nextSupported)) Button(onClick = { ShizukuShell.openShizuku(context) }) {
+            else if (!status.installed || (status.isNext && !status.nextSupported)) Button(onClick = { scope.launch { ShizukuShell.openShizuku(context) } }) {
                 Icon(Icons.Outlined.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
                 Text(if (!status.installed) L.settings.adbConnect.getShizuku else L.settings.adbConnect.updateBundledShizukuNext)
             }
@@ -462,7 +463,7 @@ private fun ShizukuSection(cardBg: Color, cardBorder: BorderStroke) {
     SearchableSetting(SettingsSection.ADB_CONNECT, L.settings.adbConnect.startShizuku, keywords = "shizuku service") {
         StepCard(2, L.settings.adbConnect.startShizuku, if (status.running) L.common.running else null, cardBg, cardBorder) {
             Hint(L.settings.adbConnect.inTheShizukuAppStartIt)
-            if (status.installed && !status.running) OutlinedButton(onClick = { ShizukuShell.openShizuku(context) }) {
+            if (status.installed && !status.running) OutlinedButton(onClick = { scope.launch { ShizukuShell.openShizuku(context) } }) {
                 Text(if (status.appOff) L.settings.adbConnect.openShizukuAppInfo else L.settings.adbConnect.openShizuku)
             }
         }

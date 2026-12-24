@@ -1,5 +1,6 @@
 package ai.antigem.data.adb
 
+import android.content.ClipData
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -52,6 +53,7 @@ object ShizukuShell {
     const val BUNDLED_ASSET = "shizuku/shizuku-v14.0.44-next.apk"
     const val BUNDLED_APK_NAME = "shizuku-v14.0.44-next.apk"
     const val BUNDLED_SHA256 = "aa878ddae689c1b2417e1d6b13432ffa073b09df381b5baa5f42aca04d80d065"
+    private const val APK_MIME = "application/vnd.android.package-archive"
 
     data class Status(
         /** The Shizuku app is installed. Not needed when another app (e.g. FolkPatch) runs a Shizuku service. */
@@ -183,76 +185,143 @@ object ShizukuShell {
             .onFailure { Log.w(TAG, "requestPermission: ${it.message}") }.getOrDefault(false)
     }
 
+    /** What happened when an app or installer was requested. */
+    sealed class InstallOutcome {
+        object InstallerOpened : InstallOutcome()
+        object NeedsUnknownSources : InstallOutcome()
+        object BundledMissing : InstallOutcome()
+        object AppOpened : InstallOutcome()
+        object AppInfoOpened : InstallOutcome()
+        data class Failed(val message: String) : InstallOutcome()
+    }
+
     /**
      * Opens the Shizuku-Next app; its App info when it is turned off (to turn it on). When the app is missing, or an
      * installed Shizuku-Next build is older than v14.0.44-next, opens Android's installer for the bundled
-     * `shizuku-v14.0.44-next.apk` (falling back to the download page if the asset is absent).
+     * `shizuku-v14.0.44-next.apk`.
      */
-    fun openShizuku(context: Context) {
+    suspend fun openShizuku(context: Context = appContext): InstallOutcome {
         refresh()
         val state = appState(context)
         val s = _status.value
         val needsBundled = state == AppState.MISSING || (state == AppState.ON && s.isNext && !s.nextSupported)
-        if (needsBundled && installBundled(context)) return
+        if (needsBundled) return installBundled(context)
         val intent = when (state) {
             AppState.ON -> context.packageManager.getLaunchIntentForPackage(PACKAGE)
             AppState.OFF -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", PACKAGE, null))
             AppState.MISSING -> null
-        } ?: Intent(Intent.ACTION_VIEW, Uri.parse(DOWNLOAD_URL))
-        runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        } ?: return InstallOutcome.Failed("Shizuku-Next has no launchable activity")
+        return try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            if (state == AppState.ON) InstallOutcome.AppOpened else InstallOutcome.AppInfoOpened
+        } catch (e: Exception) {
+            Log.w(TAG, "openShizuku: ${e.message}")
+            InstallOutcome.Failed(e.message ?: e.javaClass.simpleName)
+        }
     }
 
     /** True when the bundled Shizuku-Next v14.0.44-next APK is packaged in this build. */
     fun hasBundledApk(context: Context = appContext): Boolean =
         runCatching { context.assets.open(BUNDLED_ASSET).close(); true }.getOrDefault(false)
 
-    private fun sha256(file: File): String =
-        MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
 
     /**
      * Copies the bundled Shizuku-Next APK into filesDir (shareable through AntiGem's FileProvider) and returns it,
-     * verifying SHA-256; null when the asset is missing or corrupt.
+     * verifying SHA-256; null when the asset is missing or corrupt. Runs off the main thread.
      */
-    fun bundledApkFile(context: Context = appContext): File? {
-        if (!hasBundledApk(context)) return null
+    suspend fun bundledApkFile(context: Context = appContext): File? = withContext(Dispatchers.IO) {
+        if (!hasBundledApk(context)) return@withContext null
         val dir = File(context.filesDir, "shizuku").apply { mkdirs() }
         val out = File(dir, BUNDLED_APK_NAME)
-        if (out.isFile && out.length() > 0 && runCatching { sha256(out) }.getOrNull() == BUNDLED_SHA256) return out
+        if (out.isFile && out.length() > 0 && runCatching { sha256(out) }.getOrNull() == BUNDLED_SHA256) {
+            return@withContext out
+        }
         val tmp = File(dir, "$BUNDLED_APK_NAME.tmp")
-        return runCatching {
+        runCatching {
             context.assets.open(BUNDLED_ASSET).use { input ->
                 tmp.outputStream().use { output -> input.copyTo(output) }
             }
-            if (sha256(tmp) != BUNDLED_SHA256) { tmp.delete(); return null }
+            if (sha256(tmp) != BUNDLED_SHA256) {
+                tmp.delete()
+                return@withContext null
+            }
             if (out.exists()) out.delete()
-            if (!tmp.renameTo(out)) { tmp.copyTo(out, overwrite = true); tmp.delete() }
+            if (!tmp.renameTo(out)) {
+                tmp.copyTo(out, overwrite = true)
+                tmp.delete()
+            }
             out
         }.onFailure { Log.w(TAG, "bundledApkFile: ${it.message}") }.getOrNull()
     }
 
     /**
      * Opens Android's package installer for the bundled Shizuku-Next v14.0.44-next APK. When AntiGem may not install
-     * unknown apps yet, opens that system setting first so the user can allow it and tap again.
+     * unknown apps yet, opens that system setting first so the user can allow it and tap again. The content URI is
+     * granted to the resolved installers (and MIUI's package installer) with ClipData so the installer can read it.
      */
-    fun installBundled(context: Context = appContext): Boolean {
-        val apk = bundledApkFile(context) ?: return false
+    suspend fun installBundled(context: Context = appContext): InstallOutcome {
+        val apk = bundledApkFile(context) ?: return InstallOutcome.BundledMissing
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()) {
-            runCatching {
+            return try {
                 context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                InstallOutcome.NeedsUnknownSources
+            } catch (e: Exception) {
+                Log.w(TAG, "installBundled unknown sources: ${e.message}")
+                InstallOutcome.Failed(e.message ?: "Could not open unknown app sources settings")
             }
-            return true
         }
-        return runCatching {
+        return try {
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
-            val intent = Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-            true
-        }.onFailure { Log.w(TAG, "installBundled: ${it.message}") }.getOrDefault(false)
+            val pm = context.packageManager
+            val view = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, APK_MIME)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                .setClipData(ClipData.newRawUri(BUNDLED_APK_NAME, uri))
+            val grant = Intent.FLAG_GRANT_READ_URI_PERMISSION
+            val installers = buildSet {
+                addAll(listOf(
+                    "com.android.packageinstaller",
+                    "com.google.android.packageinstaller",
+                    "com.miui.packageinstaller",
+                    "com.lbe.security.miui",
+                    "com.miui.securitycenter",
+                    "com.android.systemui"
+                ))
+                runCatching { pm.queryIntentActivities(view, PackageManager.MATCH_DEFAULT_ONLY) }
+                    .getOrDefault(emptyList()).forEach { add(it.activityInfo.packageName) }
+            }
+            for (pkg in installers) {
+                if (pkg == context.packageName) continue
+                runCatching { context.grantUriPermission(pkg, uri, grant) }
+            }
+            try {
+                context.startActivity(view)
+            } catch (_: android.content.ActivityNotFoundException) {
+                val fallback = Intent(Intent.ACTION_INSTALL_PACKAGE)
+                    .setDataAndType(uri, APK_MIME)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .setClipData(ClipData.newRawUri(BUNDLED_APK_NAME, uri))
+                context.startActivity(fallback)
+            }
+            InstallOutcome.InstallerOpened
+        } catch (e: Exception) {
+            Log.w(TAG, "installBundled: ${e.message}")
+            InstallOutcome.Failed(e.message ?: e.javaClass.simpleName)
+        }
     }
 
     /** Why commands can't run through Shizuku now, or null when they can. */

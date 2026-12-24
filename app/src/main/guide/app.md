@@ -74,8 +74,15 @@ To work with an existing PC session, use Settings → Connections → Connect to
 Check Git identity and account sign-in separately. A successful sign-in does not select a repository, branch or commit author. Review the diff before committing, especially when the agent and editor have both modified a file.
 
 ## Android device tools
-Open Settings → Device tools for ADB Connect, Android Automation, Android Development, Network Interceptor and REA. Availability depends on the build and device. ADB Connect concerns shell access. Android Automation has its own permission and setup steps. Prefer the least access required for the task.
+Open Settings → Device tools for ADB Connect, Shizuku-Next, Android Automation, Android Development, VPN, Network Interceptor and REA. Availability depends on the build and device. ADB Connect concerns shell access. Android Automation has its own permission and setup steps. Prefer the least access required for the task.
 Android Development concerns building apps. REA handles inspection of app packages. Network Interceptor concerns traffic inspection. Captures can contain private data. Avoid asking for unredacted captures, tokens or logs.
+
+## Shizuku-Next without root
+Open Settings → Device tools → Shizuku-Next to check whether the Shizuku-Next app is installed, whether its service is running and whether AntiGem is allowed. This build bundles Shizuku-Next v14.0.44-next. Tap Install bundled Shizuku-Next; if Android says AntiGem may not install unknown apps, allow it in the settings that open and tap Install bundled Shizuku-Next again to hand the APK to the system installer. Start Shizuku-Next in its own app after each reboot, then tap Allow AntiGem here. Tap Run id to test that commands run through the service. Open Shizuku-Next opens the app, its App info when it is frozen or off, or the bundled installer when it is missing. Prefer ADB or root when already configured and leave Shizuku-Next off if it is not needed.
+
+## VPN and app updates
+Open Settings → Device tools → VPN to route chosen apps through AntiGem's built-in tunnel without root. Choose apps, then tap Start VPN. The first start asks for Android's VPN permission and turns on the Network Interceptor engine, downloading it first if needed; progress shows on the page and in a notification. Stop VPN ends the tunnel. Another VPN turns off while this tunnel runs. Some banking and payment apps block VPN connections. HTTPS decryption needs the Network Interceptor certificate, shown further down the VPN page.
+App updates download with a progress notification showing the app's name and percentage. Open the notification, or the update dialog, to hand the downloaded APK to Android's package installer. If Android asks, allow AntiGem to install unknown apps first. On MIUI, install from the notification's system installer rather than a shell package command.
 
 ## Network Interceptor after an update
 If you see “Unknown option: serve”, update AntiGem and open Settings → Device tools → Network Interceptor. Tap Download, Start engine or Try again, whichever appears. At startup AntiGem checks the engine and replaces an outdated or damaged copy. A download may require internet access. You can keep your app data.

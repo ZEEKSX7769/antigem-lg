@@ -45,12 +45,14 @@
   ],
   "is_critical": false,
   "beta": {
-    "version_code": 175,
-    "version_name": "3.0.0-beta.4",
+    "version_code": 176,
+    "version_name": "3.0.0-beta.5",
     "changelog": [
-      "Added a customizable bottom navigation bar. Pin and reorder your favorite pages in Settings → Chat & navigation → Bottom navigation",
-      "Fixed a database version mismatch that could prevent Teams from opening after an update. Your existing chats and team data are preserved",
-      "Network Interceptor now checks its engine at startup and automatically repairs it if a terminal package update replaced it"
+      "Added Settings → Device tools → Shizuku-Next with its own status card, bundled Shizuku-Next v14.0.44-next installer, open app or App info, Allow AntiGem permission control and an id shell test",
+      "Fixed installing the bundled Shizuku-Next APK: AntiGem copies and SHA-256 checks it, shares it through FileProvider with ClipData and installer URI grants, opens Android's unknown-app permission screen when needed, and reports clear errors",
+      "Added Settings → Device tools → VPN: pick apps, start or stop AntiGem's built-in tunnel without root, see engine download progress, and reach the Network Interceptor certificate from the VPN page. The first start turns on the Network Interceptor engine",
+      "App update downloads now show a progress notification with the app name, percentage and size, then a completion or failure notification. Update checks and APK links now point to the ZEEKSX7769/antigem-lg releases",
+      "New Shizuku-Next and VPN settings keep the Apple Liquid Glass cards, status icons and search indexing"
     ]
   },
   "alpha": {

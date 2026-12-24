@@ -200,6 +200,8 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     GITHUB({ L.settings.shell.github }, { L.settings.dialog.signInWithTheGithubCli }),
     GITLAB({ L.settings.shell.gitlab }, { L.settings.dialog.signInWithTheGitlabCli }),
     ADB_CONNECT({ L.settings.setup.access }, { L.settings.setup.accessHint }),
+    SHIZUKU_NEXT({ L.settings.shizukuNext.title }, { L.settings.shizukuNext.subtitle }),
+    VPN({ L.settings.vpn.title }, { L.settings.vpn.subtitle }),
     ANDROID_AUTOMATION({ L.settings.dialog.androidAutomation }, { L.settings.dialog.letAiAgentsSeeAndControl }),
     NETWORK_INTERCEPTOR({ L.settings.dialog.networkInterceptor }, { L.settings.dialog.networkInterceptorSubtitle }),
     REA({ L.settings.dialog.reaReverseEngineering }, { L.settings.dialog.letAgentsAnalyzeApksFlutterReact }),
@@ -274,7 +276,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
         MESSAGE_QUEUE, STEM_RENDERING, FLOATING_PILLS, BOTTOM_NAVIGATION -> CHAT_NAVIGATION
         ANTIGRAVITY, CLAUDE, OPENCODE, CODEX, DSH, LOCAL, AGENT_SELECTION -> AGENTS
         SERVERS, CONNECT_PC, GITHUB, GITLAB -> CONNECTIONS
-        ADB_CONNECT, ANDROID_AUTOMATION, NETWORK_INTERCEPTOR, REA, ANDROID_DEV -> DEVICE_TOOLS
+        ADB_CONNECT, SHIZUKU_NEXT, VPN, ANDROID_AUTOMATION, NETWORK_INTERCEPTOR, REA, ANDROID_DEV -> DEVICE_TOOLS
         WEBVIEW_EXTENSIONS, SLASH_COMMANDS, AGENT_TOOLS -> EXTENSIONS
         PLUGIN_REPOSITORIES -> WEBVIEW_EXTENSIONS
         PLUGIN_AUTHORS -> PLUGIN_REPOSITORIES

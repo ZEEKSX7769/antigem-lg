@@ -207,8 +207,8 @@ internal fun AppInformation() {
                 SettingsGroupLabel(details.resourcesRepository)
                 SettingsRowGroup(listOf(
                     link(details.discordCommunity, stringResource(R.string.discord_invite_url), Icons.Outlined.Forum),
-                    link(details.githubRepository, "https://github.com/antigem/antigem", Icons.Outlined.Code),
-                    link(details.releaseChangelogs, "https://github.com/antigem/antigem/releases", Icons.Outlined.History)
+                    link(details.githubRepository, "https://github.com/ZEEKSX7769/antigem-lg", Icons.Outlined.Code),
+                    link(details.releaseChangelogs, "https://github.com/ZEEKSX7769/antigem-lg/releases", Icons.Outlined.History)
                 ))
             }
         }
