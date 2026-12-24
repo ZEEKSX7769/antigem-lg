@@ -287,10 +287,11 @@ object ShizukuShell {
         return try {
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
             val pm = context.packageManager
-            val view = Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, APK_MIME)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                .setClipData(ClipData.newRawUri(BUNDLED_APK_NAME, uri))
+            val view = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, APK_MIME)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                clipData = ClipData.newRawUri(BUNDLED_APK_NAME, uri)
+            }
             val grant = Intent.FLAG_GRANT_READ_URI_PERMISSION
             val installers = buildSet {
                 addAll(listOf(
@@ -311,10 +312,11 @@ object ShizukuShell {
             try {
                 context.startActivity(view)
             } catch (_: android.content.ActivityNotFoundException) {
-                val fallback = Intent(Intent.ACTION_INSTALL_PACKAGE)
-                    .setDataAndType(uri, APK_MIME)
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .setClipData(ClipData.newRawUri(BUNDLED_APK_NAME, uri))
+                val fallback = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+                    setDataAndType(uri, APK_MIME)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    clipData = ClipData.newRawUri(BUNDLED_APK_NAME, uri)
+                }
                 context.startActivity(fallback)
             }
             InstallOutcome.InstallerOpened

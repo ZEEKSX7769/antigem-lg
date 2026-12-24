@@ -5,7 +5,9 @@ import ai.antigem.data.adb.ShizukuShell
 import ai.antigem.i18n.L
 import ai.antigem.theme.QuotaGreen
 import ai.antigem.ui.settings.components.SettingsCardRow
+import ai.antigem.ui.settings.components.SettingsGap
 import ai.antigem.ui.settings.components.SettingsDetailRow
+import ai.antigem.ui.settings.components.settingsScroll
 import ai.antigem.ui.settings.search.SearchableSetting
 import android.content.Context
 import android.content.Intent
