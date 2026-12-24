@@ -7,6 +7,14 @@ edit it by hand.
 For what the app can do today, see the [README](README.md) and the [docs](https://antigem.github.io/docs/). The whole
 documentation as one text file, for AI tools: [llms-full.txt](https://antigem.github.io/llms-full.txt).
 
+## 3.0.0-beta.5 (beta) · 2026-12-24
+
+1. Added Settings → Device tools → Shizuku-Next with its own status card, bundled Shizuku-Next v14.0.44-next installer, open app or App info, Allow AntiGem permission control and an id shell test
+2. Fixed installing the bundled Shizuku-Next APK: AntiGem copies and SHA-256 checks it, shares it through FileProvider with ClipData and installer URI grants, opens Android's unknown-app permission screen when needed, and reports clear errors
+3. Added Settings → Device tools → VPN: pick apps, start or stop AntiGem's built-in tunnel without root, see engine download progress, and reach the Network Interceptor certificate from the VPN page. The first start turns on the Network Interceptor engine
+4. App update downloads now show a progress notification with the app name, percentage and size, then a completion or failure notification. Update checks and APK links now point to the ZEEKSX7769/antigem-lg releases
+5. New Shizuku-Next and VPN settings keep the Apple Liquid Glass cards, status icons and search indexing
+
 ## 3.0.0-beta.4 (beta) · 2026-12-22
 
 1. Added a customizable bottom navigation bar. Pin and reorder your favorite pages in Settings → Chat & navigation → Bottom navigation
@@ -67,7 +75,7 @@ documentation as one text file, for AI tools: [llms-full.txt](https://antigem.gi
 22. Plugins now refresh MCP schemas automatically after updates and show clearer errors when missing approval cancels an install or update
 23. Fixed a UI focus crash when removing focused views in lists, fixed sidebar lag when opening Settings, and fixed floating text selection and navigation pill positioning in right-to-left (Arabic) layouts
 
-## 3.0.0-alpha.2 (alpha) · 2026-12-22
+## 3.0.0-alpha.2 (alpha) · 2026-12-24
 
 1. Added more options to Settings. The update is still in progress.
 
@@ -76,7 +84,7 @@ documentation as one text file, for AI tools: [llms-full.txt](https://antigem.gi
 1. First AntiGem v3 alpha preview (installs side-by-side as Alpha / ai.antialp)
 2. Improved chat screen,sidebar(setting is in partial pending)
 
-## 2.0.9 · 2026-12-22
+## 2.0.9 · 2026-12-24
 
 1. This is the final update for AntiGem v2: development is now shifting to AntiGem v3 (alpha testing starting soon), and the next update will go straight to v3
 2. Queue follow-up messages while any agent is replying. Edit, reorder or remove messages, pause the queue, or send each one manually
