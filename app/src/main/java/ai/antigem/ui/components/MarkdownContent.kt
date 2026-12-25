@@ -196,6 +196,15 @@ fun MarkdownBlockView(
         is MarkdownBlock.MemoryChip -> {
             MemoryChipView(body = block.body, complete = block.complete, modifier = modifier)
         }
+        is MarkdownBlock.Pronunciation -> {
+            PronunciationCardView(
+                word = block.word,
+                respelling = block.respelling,
+                language = block.language,
+                complete = block.complete,
+                modifier = modifier
+            )
+        }
         is MarkdownBlock.Stem -> {
             StemBlockView(kind = block.kind, code = block.code, modifier = modifier, complete = block.complete)
         }

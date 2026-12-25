@@ -255,6 +255,11 @@ dependencies {
   // Pure Java/Kotlin SSH Client (Persistent Termux SSH connection pool)
   implementation("com.github.mwiede:jsch:0.2.20")
 
+  // On-device neural voices (Settings → Read aloud → On-device neural voices): sherpa-onnx VITS runtime and the
+  // piper-phonemize (espeak-ng) text frontend. CI fetches the two AARs into app/libs; their Piper models live in
+  // app/src/main/assets/tts and are unpacked to app storage on first use (LocalTts).
+  implementation(files("libs/sherpa-onnx-2.0.4.aar", "libs/piper-phonemize-v1.6.1.aar"))
+
   // On-device models (Google AI Edge LiteRT-LM, the engine of AI Edge Gallery): only its Kotlin API is packaged, the
   // native library is downloaded at runtime (see packaging.jniLibs). Same version as RuntimeVersion in the bridge's
   // pkg/localllm: change both together.

@@ -113,6 +113,8 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory, androidx.work
         // the terminal: the app theme's colors or Termux's own black look (Settings → Terminal)
         ai.antigem.theme.ThemeTerminal.init(this)
         ai.antigem.theme.CustomFonts.init(this)
+        // on-device neural voices: only remembers the context here; native libraries load on first use
+        ai.antigem.data.audio.speech.LocalTts.init(this)
         // The preview notice needs only local preferences, appearance and language.
         ai.antigem.i18n.LanguageManager.init(this)
         waitingForAlpha = BuildConfig.IS_ALPHA && !BuildConfig.DEBUG &&

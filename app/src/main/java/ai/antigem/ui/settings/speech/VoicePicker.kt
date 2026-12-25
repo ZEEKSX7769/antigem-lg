@@ -40,13 +40,14 @@ internal fun VoiceSelection(store: VoiceProfiles, p: VoiceProfile, chat: Boolean
         }
         browsing = false
     }
-    if (provider == VoiceProvider.DEVICE) {
+    if (provider == VoiceProvider.DEVICE || provider == VoiceProvider.LOCAL) {
+        val fallback = if (provider == VoiceProvider.LOCAL) L.speech.localAuto else L.jarvis.settings.systemDefault
         Row(tag.fillMaxWidth().settingsFocusRing().clickable(role = Role.Button) { browsing = true }
             .heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(L.common.voice, Modifier.weight(1f).padding(end = 8.dp),
                 fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
-            Text(p.voiceLabel.ifBlank { p.voice.ifBlank { L.jarvis.settings.systemDefault } },
+            Text(p.voiceLabel.ifBlank { p.voice.ifBlank { fallback } },
                 Modifier.weight(1f, fill = false), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp))
         }
@@ -147,6 +148,7 @@ private fun VoiceBrowser(
         try {
             val data = when (p.provider) {
                 VoiceProvider.DEVICE -> VoicePage(deviceVoices(context))
+                VoiceProvider.LOCAL -> VoicePage(LocalTts.voices())
                 VoiceProvider.OPENAI -> VoicePage(openAiVoices(p.modelId))
                 else -> SpeechApi.voices(store, p, submitted, mine, page)
             }
@@ -177,8 +179,11 @@ private fun VoiceBrowser(
         }
         LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).imePadding().selectableGroup(), state = list,
             contentPadding = PaddingValues(vertical = 12.dp)) {
-            if (p.provider == VoiceProvider.DEVICE) item {
-                CheckedSetting(L.jarvis.settings.systemDefault, p.voice.isEmpty()) { select(SpeechVoice("", "")) }
+            if (p.provider == VoiceProvider.DEVICE || p.provider == VoiceProvider.LOCAL) item {
+                CheckedSetting(
+                    if (p.provider == VoiceProvider.LOCAL) L.speech.localAuto else L.jarvis.settings.systemDefault,
+                    p.voice.isEmpty()
+                ) { select(SpeechVoice("", "")) }
             }
             items(visible, key = { it.id }) { voice ->
                 val label = if (voice.name.contains(voice.id)) voice.name else "${voice.name}\n${voice.id}"

@@ -99,6 +99,35 @@ jobs:
           fi
           echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > app/release.jks
 
+      - name: Fetch on-device speech libraries and models
+        run: |
+          set -euo pipefail
+          mkdir -p app/libs app/src/main/assets/tts
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 30 \
+            -o app/libs/sherpa-onnx-2.0.4.aar \
+            https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-2.0.4.aar
+          echo "1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc  app/libs/sherpa-onnx-2.0.4.aar" | sha256sum -c -
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 30 \
+            -o app/libs/piper-phonemize-v1.6.1.aar \
+            https://github.com/csukuangfj/piper-phonemize/releases/download/v1.6.1/piper-phonemize-v1.6.1.aar
+          echo "e8cf1b31c85a199f3258144bc5c4c23b1ce942c3e5ed7fea7dd0d4227980e285  app/libs/piper-phonemize-v1.6.1.aar" | sha256sum -c -
+          fetch_voice() {
+            local archive="$1" sha="$2" model="$3" dir="$4" work
+            work="$(mktemp -d)"
+            curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 30 \
+              -o "$work/$archive.tar.bz2" \
+              "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$archive.tar.bz2"
+            echo "$sha  $work/$archive.tar.bz2" | sha256sum -c -
+            mkdir -p "app/src/main/assets/tts/$dir"
+            tar -xjf "$work/$archive.tar.bz2" -C "$work" "$archive/$model" "$archive/tokens.txt"
+            xz -6 -T1 -c "$work/$archive/$model" > "app/src/main/assets/tts/$dir/model.onnx.xz"
+            cp "$work/$archive/tokens.txt" "app/src/main/assets/tts/$dir/tokens.txt"
+            rm -rf "$work"
+          }
+          fetch_voice vits-piper-ar_JO-kareem-low-int8 315b7da69862313988d8aff46d457452b8a11a3ac4c5cd18e02d48fd0eb0395a ar_JO-kareem-low.onnx ar_JO-kareem-low-int8
+          fetch_voice vits-piper-en_US-amy-low-int8 93070ac9fadf512e56c46bdd0c5d2ce96b424fdc4e683d560167410bd2c4df7d en_US-amy-low.onnx en_US-amy-low-int8
+          ls -lh app/libs/*.aar app/src/main/assets/tts/*/*
+
       - name: Build release APKs and save their R8 mappings
         env:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}

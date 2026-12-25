@@ -130,6 +130,14 @@
 -keep class com.google.ai.edge.litertlm.** { *; }
 -dontwarn com.google.ai.edge.litertlm.**
 
+# On-device neural voices (sherpa-onnx + piper-phonemize): the AARs ship no keep rules. JNI callbacks and native
+# code look these classes up by name (OfflineTts, GeneratedAudio, GenerationConfig, PiperPhonemizeResult, …), so keep
+# the packages whole alongside their native libraries in lib/{arm64-v8a,armeabi-v7a,x86_64}/*.so.
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-keep class com.github.csukuangfj.piper.phonemize.** { *; }
+-dontwarn com.k2fsa.sherpa.onnx.**
+-dontwarn com.github.csukuangfj.piper.phonemize.**
+
 # WebView @JavascriptInterface bridges (browser & YouTube background media tracking)
 -keepclassmembers class * {
     @android.webkit.JavascriptInterface <methods>;

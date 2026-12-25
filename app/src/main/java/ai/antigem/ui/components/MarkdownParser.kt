@@ -75,6 +75,17 @@ sealed class MarkdownBlock {
     /** An ```antigem-memory block (Agent memory): shown as a chip; [complete] once its closing fence arrived. */
     @Immutable
     data class MemoryChip(val body: String, val complete: Boolean) : MarkdownBlock()
+    /**
+     * A ```pronunciation block: an interactive pronunciation card (play, speed, copy, voice practice and
+     * flashcards). [language] is an optional tag such as en or ar-SA; [complete] once its closing fence arrived.
+     */
+    @Immutable
+    data class Pronunciation(
+        val word: String,
+        val respelling: String = "",
+        val language: String = "",
+        val complete: Boolean = true
+    ) : MarkdownBlock()
     @Immutable
     data class Image(val alt: String, val url: String) : MarkdownBlock()
     @Immutable
@@ -1087,6 +1098,14 @@ fun parseMarkdownBlocks(
             } else if (lang.equals(MemoryBlocks.LANG, ignoreCase = true)) {
                 // Agent memory: the bridge saves it, the chat shows a chip
                 result.add(MarkdownBlock.MemoryChip(body = codeLines.joinToString("\n"), complete = closed))
+            } else if (lang.equals(PronunciationBlock.LANG, ignoreCase = true)) {
+                // Pronunciation card: JSON or "word | respelling" lines; malformed or empty blocks stay as plain code
+                val body = codeLines.joinToString("\n")
+                val pronunciation = PronunciationBlock.parse(body)
+                if (pronunciation != null) result.add(MarkdownBlock.Pronunciation(
+                    word = pronunciation.word, respelling = pronunciation.respelling,
+                    language = pronunciation.language, complete = closed
+                )) else result.add(MarkdownBlock.Code(language = lang, code = body, indent = indent, complete = closed))
             } else if (lang.equals("mermaid", ignoreCase = true)) {
                 result.add(MarkdownBlock.Mermaid(code = codeLines.joinToString("\n").trim(), complete = closed))
             } else if (stemKind != null) {

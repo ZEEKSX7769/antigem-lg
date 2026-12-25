@@ -14,7 +14,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 
-internal enum class SpeechProblem { KEY, URL, VOICE, LANGUAGE, TEMPLATE, AUTH, LIMIT, AUDIO, NETWORK, DEVICE, REQUEST }
+internal enum class SpeechProblem { KEY, URL, VOICE, LANGUAGE, TEMPLATE, AUTH, LIMIT, AUDIO, NETWORK, DEVICE, LOCAL, REQUEST }
 internal class SpeechFailure(val problem: SpeechProblem, val status: Int? = null) : Exception()
 
 /** Never show server bodies or transport exception messages. Both can contain credentials or spoken text. */
@@ -28,6 +28,7 @@ internal fun Throwable.speechMessage(): String = when ((this as? SpeechFailure)?
     SpeechProblem.LIMIT -> L.speech.limitError
     SpeechProblem.AUDIO -> L.speech.audioError
     SpeechProblem.DEVICE -> L.components.readAloud.ttsUnavailable
+    SpeechProblem.LOCAL -> L.speech.localUnavailable
     SpeechProblem.REQUEST -> L.speech.requestError((this as SpeechFailure).status.toString())
     else -> L.speech.networkError
 }
@@ -75,7 +76,7 @@ internal object SpeechApi {
         val lang = p.language.trim()
         var url = p.endpoint.toHttpUrl()
         val body = when (p.provider) {
-            VoiceProvider.DEVICE -> error("Device speech has no HTTP request")
+            VoiceProvider.DEVICE, VoiceProvider.LOCAL -> error("Device speech has no HTTP request")
             VoiceProvider.GOOGLE -> buildJsonObject {
                 putJsonObject("input") { put("text", text) }
                 putJsonObject("voice") {
@@ -165,8 +166,9 @@ internal object SpeechApi {
         }
     }
 
-    suspend fun synthesize(profiles: VoiceProfiles, p: VoiceProfile, text: String, rate: Float = 1f, pitch: Float = p.pitch): ByteArray =
-        withContext(Dispatchers.IO) {
+    suspend fun synthesize(profiles: VoiceProfiles, p: VoiceProfile, text: String, rate: Float = 1f, pitch: Float = p.pitch): ByteArray {
+        if (p.provider == VoiceProvider.LOCAL) return LocalTts.synthesize(p, text, rate)
+        return withContext(Dispatchers.IO) {
             val bytes = execute(speechRequest(p, profiles.key(p), text, rate, pitch))
             val path = when (p.provider) {
                 VoiceProvider.GOOGLE -> "audioContent"
@@ -183,6 +185,7 @@ internal object SpeechApi {
                 throw SpeechFailure(SpeechProblem.AUDIO)
             }
         }
+    }
 
     suspend fun voices(profiles: VoiceProfiles, p: VoiceProfile, query: String, mine: Boolean, page: String?): VoicePage =
         withContext(Dispatchers.IO) {

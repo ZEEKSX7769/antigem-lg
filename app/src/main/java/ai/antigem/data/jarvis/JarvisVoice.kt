@@ -35,6 +35,8 @@ object JarvisVoice {
     private const val TAG = "JarvisVoice"
     /** Longest piece handed to a voice engine at once (the device engine refuses more than about 4000). */
     private const val CHUNK = 1500
+    /** On-device synthesis is CPU-bound and not cancellable mid-clip: shorter pieces keep replies responsive. */
+    private const val LOCAL_CHUNK = 360
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private lateinit var app: Context
@@ -160,9 +162,10 @@ object JarvisVoice {
         requestFocus()
         val profiles = JarvisPreferences.voices
         val profile = profiles.current.value
-        var online = profile.online
+        val local = profile.provider == VoiceProvider.LOCAL
+        var online = profile.online || local
         _lastError.value = null
-        for (chunk in chunks(text)) {
+        for (chunk in chunks(text, if (local) LOCAL_CHUNK else CHUNK)) {
             if (online) {
                 try {
                     val bytes = SpeechApi.synthesize(profiles, profile, chunk,
@@ -181,15 +184,15 @@ object JarvisVoice {
     }
 
     // Keep even UTF-8 text below Google's byte limit without dropping long unbroken words.
-    private fun chunks(text: String): Sequence<String> = sequence {
+    private fun chunks(text: String, limit: Int = CHUNK): Sequence<String> = sequence {
         var start = 0
         while (start < text.length) {
-            var end = minOf(start + CHUNK, text.length)
+            var end = minOf(start + limit, text.length)
             if (end < text.length) {
                 val sentence = text.lastIndexOfAny(charArrayOf('.', '!', '?', '。', '！', '？', '।'), end - 1)
                 val space = text.lastIndexOf(' ', end)
-                if (sentence >= start + CHUNK / 2) end = sentence + 1
-                else if (space > start + CHUNK / 2) end = space
+                if (sentence >= start + limit / 2) end = sentence + 1
+                else if (space > start + limit / 2) end = space
                 else if (text[end].isLowSurrogate()) end--
             }
             yield(text.substring(start, end).trim())

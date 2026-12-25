@@ -365,7 +365,10 @@ object ChatReadAloud {
             val profiles = VoiceProfiles.chat(app)
             val profile = profiles.current.value
             val sentences = segmentText(cleaned)
-            val parts = if (profile.online) onlineBlocks(sentences) else sentences
+            // Online services and the on-device neural voice both return audio clips, played by OnlineReader
+            // (seek, pause and live speed changes per block). The plain device voice speaks text itself.
+            val audioClips = profile.online || profile.provider == VoiceProvider.LOCAL
+            val parts = if (audioClips) onlineBlocks(sentences) else sentences
             val cacheDir = if (profile.online) app.cacheDir else null
             var empty = false
             val proceed = synchronized(lock) {
@@ -375,7 +378,7 @@ object ChatReadAloud {
                     empty = true
                     return@synchronized false
                 }
-                if (profile.online) online = OnlineReader(profiles, profile, parts, _state.value.speed, cacheDir)
+                if (audioClips) online = OnlineReader(profiles, profile, parts, _state.value.speed, cacheDir)
                 else deviceProfile = profile
                 segments = parts
                 currentSegmentIndex = 0
@@ -390,7 +393,7 @@ object ChatReadAloud {
                     segmentIndex = 0,
                     segmentCount = parts.size,
                     segments = parts,
-                    online = profile.online
+                    online = audioClips
                 )
                 _progress.value = ReadAloudProgress(segmentIndex = 0, wordStart = 0, wordEnd = 0)
                 true

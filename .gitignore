@@ -95,5 +95,8 @@ chat_issue.md
 /antigem_website/
 /my_website/
 /website/
+# On-device neural TTS: CI fetches the sherpa-onnx & piper-phonemize AARs and the Piper models before Gradle builds
+/app/libs/*.aar
+/app/src/main/assets/tts/
 # Pinned UI reference for docs/eta_ui_guide
 /.references/Eta/

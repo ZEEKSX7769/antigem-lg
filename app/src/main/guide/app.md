@@ -94,7 +94,12 @@ Notes and to-dos are for everyday material. Private Space has separate protectio
 
 ## Voice, Jarvis and Teams
 Read aloud plays an answer. Dictation turns speech into a draft. Live calls depend on agent and account support. Jarvis has separate voice, listening, wake and task preferences. When audio is missing check the relevant voice profile, quiet mode, microphone permission and playback route.
+Open Settings → Read aloud → Voice engine to choose on-device neural voices, Android's device voice or an online service. On-device neural voices need no key or connection: Arabic uses Kareem, English uses Amy, and Automatic picks by the text. The first playback unpacks the chosen voice model on the phone, so allow a moment. Tap Test voice to hear a sample. New installs start with on-device neural voices and keep an existing choice. Jarvis has its own voice profile under Settings → Jarvis.
 Teams groups AI members with roles, tasks and their own conversations. Member preferences and knowledge can differ from an ordinary chat. Jarvis can coordinate tasks when its tools are configured. Never assume a task finished without a result.
+
+## Pronunciation cards
+A reply can show a pronunciation card when an agent sends a pronunciation code block with JSON such as {"word":"wild-life","respelling":"WYLD LYFE","language":"en-US"}, or with lines like wild-life | WYLD LYFE | en-US. The card shows the word, its uppercase respelling and controls.
+Tap Play to hear the word with the current read-aloud voice; tap Pause to hold it, Resume to continue, and tap the speed chip (×1) to cycle playback speeds. Copy copies the uppercase respelling. Tap Practice with your voice, allow microphone access and say the word: AntiGem uses Android speech recognition, shows what it heard and says whether to try again. Tap Add to flashcards to save the word on this phone; tap In flashcards to review or remove saved cards. Practice needs a microphone, speech recognition and RECORD_AUDIO permission. Flashcards stay on this phone and are not synced.
 
 ## Inspect a team member’s work
 In a group, team or side chat, tap the activity row above the composer to follow the current member. Tap the work summary under a new reply to see the steps recorded for that reply. Expand a tool to see its command and result. Thinking appears only when the agent provides it.

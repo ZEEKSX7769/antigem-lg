@@ -22,6 +22,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 @Serializable
 internal enum class VoiceProvider(val id: String, val models: List<String> = emptyList()) {
     DEVICE("android"),
+    /** Bundled offline neural voices (sherpa-onnx + Piper VITS). No account, key or network. */
+    LOCAL("on_device"),
     GOOGLE("google_cloud"),
     OPENAI("openai", listOf("tts-1", "tts-1-hd", "gpt-4o-mini-tts")),
     FISH("fish", listOf("s3-pro", "s3-pro-free", "s2.1-pro", "s2-pro", "drama-3")),
@@ -53,17 +55,18 @@ internal data class VoiceProfile(
     val encryptedKey: String = "",
     val keyOrigin: String = ""
 ) {
-    val online get() = provider != VoiceProvider.DEVICE
+    /** True only for services that send text to a remote HTTP API. [VoiceProvider.LOCAL] runs on this phone. */
+    val online get() = provider != VoiceProvider.DEVICE && provider != VoiceProvider.LOCAL
     val modelId get() = model.trim().ifEmpty { provider.models.firstOrNull().orEmpty() }
     val hasLanguage get() = when (provider) {
-        VoiceProvider.OPENAI -> false
+        VoiceProvider.OPENAI, VoiceProvider.LOCAL -> false
         VoiceProvider.ELEVEN -> modelId != "eleven_multilingual_v2"
         else -> true
     }
     val hasPitch get() = provider == VoiceProvider.DEVICE || provider == VoiceProvider.GOOGLE
     val hasBitrate get() = provider in listOf(VoiceProvider.FISH, VoiceProvider.ELEVEN, VoiceProvider.CUSTOM)
     val endpoint get() = when (provider) {
-        VoiceProvider.DEVICE -> ""
+        VoiceProvider.DEVICE, VoiceProvider.LOCAL -> ""
         VoiceProvider.OPENAI -> url.trim().trimEnd('/').ifBlank { "https://api.openai.com/v1" } + "/audio/speech"
         VoiceProvider.GOOGLE -> "https://texttospeech.googleapis.com/v1/text:synthesize"
         VoiceProvider.FISH -> "https://api.fish.audio/v1/tts"
@@ -84,7 +87,15 @@ internal data class VoiceProfile(
 /** Each consumer owns a separate store. Only the active provider changes when switching. */
 internal class VoiceProfiles(private val prefs: SharedPreferences, private val owner: String) {
     private val json = Json { ignoreUnknownKeys = true }
-    private val selected = MutableStateFlow(load(VoiceProvider.fromId(prefs.getString("tts_engine", null))))
+    // With no saved choice, use the bundled on-device neural voices so Read aloud and pronunciation work offline.
+    // A pre-existing legacy Jarvis profile (shared preferences before per-engine slots) still starts on the device voice.
+    private val defaultProvider: VoiceProvider = when {
+        prefs.contains("tts_engine") -> VoiceProvider.fromId(prefs.getString("tts_engine", null))
+        owner == "jarvis" && !prefs.contains("speech_migrated") &&
+            listOf("tts_voice", "tts_language", "tts_base_url", "tts_model").any { prefs.contains(it) } -> VoiceProvider.DEVICE
+        else -> VoiceProvider.LOCAL
+    }
+    private val selected = MutableStateFlow(load(defaultProvider))
     val current = selected.asStateFlow()
 
     private fun slot(provider: VoiceProvider) = "speech_profile_" + provider.id

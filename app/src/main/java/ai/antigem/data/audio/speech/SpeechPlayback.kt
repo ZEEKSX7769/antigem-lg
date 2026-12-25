@@ -122,7 +122,7 @@ internal fun TextToSpeech.applyVoice(profile: VoiceProfile, pitch: Float): Boole
 internal suspend fun testSpeech(
     context: Context, profiles: VoiceProfiles, profile: VoiceProfile, text: String, speed: Float, pitch: Float, chat: Boolean
 ) {
-    if (profile.online) {
+    if (profile.online || profile.provider == VoiceProvider.LOCAL) {
         val bytes = SpeechApi.synthesize(profiles, profile, text, if (chat) 1f else speed, pitch)
         playSpeechAudio(bytes, PlaybackControls(if (chat) speed else 1f))
     } else withDevice(context) { engine ->

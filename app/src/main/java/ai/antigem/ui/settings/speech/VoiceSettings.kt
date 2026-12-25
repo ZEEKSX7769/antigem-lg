@@ -31,6 +31,7 @@ internal fun ReadAloudSettings() {
 
 internal val VoiceProvider.title: String get() = when (this) {
     VoiceProvider.DEVICE -> L.jarvis.settings.thisDevice
+    VoiceProvider.LOCAL -> L.speech.localTts
     VoiceProvider.GOOGLE -> L.jarvis.settings.googleCloud
     VoiceProvider.OPENAI -> L.settings.targets.openAi
     VoiceProvider.FISH -> L.speech.fish
@@ -91,6 +92,8 @@ internal fun VoiceSettings(store: VoiceProfiles, chat: Boolean) {
         if (p.online) VoiceInset {
             VoiceHint(if (chat) L.speech.chatDisclosure else L.speech.jarvisDisclosure)
             if (!chat) VoiceHint(L.jarvis.settings.ifTheOnlineVoiceFailsJarvis)
+        } else if (provider == VoiceProvider.LOCAL) VoiceInset {
+            VoiceHint(L.speech.localHint)
         }
     }
     key(provider) {
