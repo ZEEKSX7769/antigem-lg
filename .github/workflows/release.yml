@@ -108,9 +108,9 @@ jobs:
             https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-2.0.4.aar
           echo "1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc  app/libs/sherpa-onnx-2.0.4.aar" | sha256sum -c -
           curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 30 \
-            -o app/libs/piper-phonemize-v1.6.1.aar \
-            https://github.com/csukuangfj/piper-phonemize/releases/download/v1.6.1/piper-phonemize-v1.6.1.aar
-          echo "e8cf1b31c85a199f3258144bc5c4c23b1ce942c3e5ed7fea7dd0d4227980e285  app/libs/piper-phonemize-v1.6.1.aar" | sha256sum -c -
+            -o app/libs/piper-phonemize-1.6.1.aar \
+            https://github.com/csukuangfj/piper-phonemize/releases/download/v1.6.1/piper-phonemize-1.6.1.aar
+          echo "e8cf1b31c85a199f3258144bc5c4c23b1ce942c3e5ed7fea7dd0d4227980e285  app/libs/piper-phonemize-1.6.1.aar" | sha256sum -c -
           fetch_voice() {
             local archive="$1" sha="$2" model="$3" dir="$4" work
             work="$(mktemp -d)"
