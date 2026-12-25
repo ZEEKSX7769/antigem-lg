@@ -7,6 +7,13 @@ edit it by hand.
 For what the app can do today, see the [README](README.md) and the [docs](https://antigem.github.io/docs/). The whole
 documentation as one text file, for AI tools: [llms-full.txt](https://antigem.github.io/llms-full.txt).
 
+## 3.0.0-beta.6 (beta) · 2026-12-26
+
+1. Added built-in on-device neural voices (Arabic Kareem and English Amy). They work offline with no account or API key; pick them in Settings → Read aloud → Voice engine, and new installs use them by default
+2. Added pronunciation cards: a pronunciation code block shows a Liquid Glass card with the word, uppercase respelling, Play/Pause/Resume, a speed chip, Copy, Practice with your voice and Add to flashcards
+3. Pronunciation practice listens once with Android speech recognition (microphone permission needed), compares what it heard with the word and shows feedback with a retry action
+4. Saved pronunciation flashcards stay on this phone: open In flashcards from the card to review or remove them
+
 ## 3.0.0-beta.5 (beta) · 2026-12-24
 
 1. Added Settings → Device tools → Shizuku-Next with its own status card, bundled Shizuku-Next v14.0.44-next installer, open app or App info, Allow AntiGem permission control and an id shell test
@@ -75,7 +82,7 @@ documentation as one text file, for AI tools: [llms-full.txt](https://antigem.gi
 22. Plugins now refresh MCP schemas automatically after updates and show clearer errors when missing approval cancels an install or update
 23. Fixed a UI focus crash when removing focused views in lists, fixed sidebar lag when opening Settings, and fixed floating text selection and navigation pill positioning in right-to-left (Arabic) layouts
 
-## 3.0.0-alpha.2 (alpha) · 2026-12-24
+## 3.0.0-alpha.2 (alpha) · 2026-12-26
 
 1. Added more options to Settings. The update is still in progress.
 
@@ -84,7 +91,7 @@ documentation as one text file, for AI tools: [llms-full.txt](https://antigem.gi
 1. First AntiGem v3 alpha preview (installs side-by-side as Alpha / ai.antialp)
 2. Improved chat screen,sidebar(setting is in partial pending)
 
-## 2.0.9 · 2026-12-24
+## 2.0.9 · 2026-12-26
 
 1. This is the final update for AntiGem v2: development is now shifting to AntiGem v3 (alpha testing starting soon), and the next update will go straight to v3
 2. Queue follow-up messages while any agent is replying. Edit, reorder or remove messages, pause the queue, or send each one manually
